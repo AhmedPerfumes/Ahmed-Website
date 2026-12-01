@@ -2,7 +2,7 @@
 import { Box, Container, Typography, Button, TextField, Grid, Snackbar, Alert, MenuItem } from "@mui/material";
 import { motion } from "framer-motion";
 import { useLocale } from "next-intl";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EmailIcon from "@mui/icons-material/Email";
 import PhoneIcon from "@mui/icons-material/Phone";
 import BusinessIcon from "@mui/icons-material/Business";
@@ -155,6 +155,20 @@ const CorporateContact = () => {
         name: "", company: "", email: "", phone: "",
         occasion: "", quantity: "", budget: "", message: "",
     });
+
+    // Prefill the message when a product's "Request Inquiry" button is clicked
+    useEffect(() => {
+        const onProductInquiry = (e) => {
+            const name = e.detail?.productName;
+            if (!name) return;
+            const text = isRtl
+                ? `أرغب في الاستفسار عن: ${name}`
+                : `I would like to inquire about: ${name}`;
+            setForm((prev) => ({ ...prev, message: text }));
+        };
+        window.addEventListener("corporate-inquiry-product", onProductInquiry);
+        return () => window.removeEventListener("corporate-inquiry-product", onProductInquiry);
+    }, [isRtl]);
 
     const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 

@@ -2,6 +2,8 @@ import CorporateHero from "@/components/corporate/CorporateHero";
 import CorporatePartnersSlider from "@/components/corporate/CorporatePartnersSlider";
 import CorporateFestiveSlider from "@/components/corporate/CorporateFestiveSlider";
 import CorporateMarquee from "@/components/corporate/CorporateMarquee";
+import CorporateFeaturedGifts from "@/components/corporate/CorporateFeaturedGifts";
+import CorporatePromoPopup from "@/components/corporate/CorporatePromoPopup";
 import CorporateGiftSets from "@/components/corporate/CorporateGiftSets";
 import CorporateBranding from "@/components/corporate/CorporateBranding";
 import CorporateProcess from "@/components/corporate/CorporateProcess";
@@ -33,10 +35,14 @@ const CorporateGiftingPage = () => {
             <div className="page-wrapper pt-0 min-vh-100 d-flex flex-column">
                 <Header14/>
 
+            {/* Promo popup — this page only */}
+            <CorporatePromoPopup />
+
             {/* 1. Hero — headline + description + stats */}
             <CorporateHero />
 
-          
+            {/* 1.5. New collection — highlighted product grid with inquiry CTA */}
+            <CorporateFeaturedGifts />
 
             {/* 2.2. Festive slider — Ramadan, Eid Al Fitr, Eid Al Adha, Diwali, Christmas */}
             <CorporateFestiveSlider />
