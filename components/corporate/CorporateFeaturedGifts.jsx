@@ -3,7 +3,7 @@ import { Box, Container, Typography, Button } from "@mui/material";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { useLocale } from "next-intl";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 const BASE = "/assets/Corporate Gift Sets";
 
@@ -16,6 +16,7 @@ const translations = {
         badge: "Limited Stock",
         hover: "Hover to peek inside",
         tap: "Tap to peek inside",
+        back: "Tap to go back",
         cta: "Request Inquiry",
         includes: "Includes",
         unit: "15ml",
@@ -62,6 +63,7 @@ const translations = {
         badge: "كمية محدودة",
         hover: "مرر للاطلاع على المحتوى",
         tap: "اضغط للاطلاع على المحتوى",
+        back: "اضغط للعودة",
         cta: "طلب استفسار",
         includes: "يتضمن",
         unit: "15 مل",
@@ -104,6 +106,24 @@ const translations = {
 
 const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
     const [hovered, setHovered] = useState(false);
+    const pointerType = useRef("mouse");
+
+    // Mouse: hover swaps the image. Touch/pen: a tap toggles it
+    // (browsers fire a synthetic mouseenter on tap, so only real mouse events are used for hover).
+    const handlers = {
+        onPointerDown: (e) => {
+            pointerType.current = e.pointerType;
+        },
+        onPointerEnter: (e) => {
+            if (e.pointerType === "mouse") setHovered(true);
+        },
+        onPointerLeave: (e) => {
+            if (e.pointerType === "mouse") setHovered(false);
+        },
+        onClick: () => {
+            if (pointerType.current !== "mouse") setHovered((h) => !h);
+        },
+    };
 
     return (
         <motion.div
@@ -114,10 +134,10 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
             style={{ height: "100%" }}
         >
             <Box
-                onMouseEnter={() => setHovered(true)}
-                onMouseLeave={() => setHovered(false)}
-                onClick={() => setHovered((h) => !h)}
+                {...handlers}
                 sx={{
+                    touchAction: "manipulation",
+                    WebkitTapHighlightColor: "transparent",
                     height: "100%",
                     display: "flex",
                     flexDirection: "column",
@@ -138,7 +158,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                         src={product.image}
                         alt={product.name}
                         fill
-                        sizes="(max-width: 600px) 50vw, (max-width: 1200px) 50vw, 25vw"
+                        sizes="(max-width: 600px) 100vw, (max-width: 1200px) 50vw, 25vw"
                         style={{
                             objectFit: "cover",
                             opacity: hovered ? 0 : 1,
@@ -149,7 +169,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                         src={product.hoverImage}
                         alt={`${product.name} — open`}
                         fill
-                        sizes="(max-width: 600px) 50vw, (max-width: 1200px) 50vw, 25vw"
+                        sizes="(max-width: 600px) 100vw, (max-width: 1200px) 50vw, 25vw"
                         style={{
                             objectFit: "cover",
                             opacity: hovered ? 1 : 0,
@@ -160,25 +180,29 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                     <Box
                         sx={{
                             position: "absolute",
-                            top: 14,
-                            [isRtl ? "right" : "left"]: 14,
-                            backgroundColor: "rgba(255,255,255,0.92)",
+                            top: { xs: 10, md: 14 },
+                            [isRtl ? "right" : "left"]: { xs: 10, md: 14 },
+                            backgroundColor: "rgba(255,255,255,0.95)",
                             color: "#9A4A3C",
                             border: "1px solid #EBD3CC",
-                            px: 1.5,
-                            py: 0.5,
+                            px: { xs: 1.3, md: 1.5 },
+                            py: { xs: 0.45, md: 0.5 },
                             borderRadius: "999px",
-                            fontSize: "0.65rem",
+                            fontSize: { xs: "0.62rem", md: "0.65rem" },
+                            lineHeight: 1.2,
+                            whiteSpace: "nowrap",
                             fontWeight: 600,
                             textTransform: "uppercase",
-                            letterSpacing: "0.08em",
+                            letterSpacing: { xs: "0.05em", md: "0.08em" },
                             fontFamily: "'Montserrat', sans-serif",
                             zIndex: 2,
                             display: "flex",
                             alignItems: "center",
-                            gap: 0.8,
+                            gap: 0.7,
+                            boxShadow: "0 1px 4px rgba(0,0,0,0.08)",
                             "&::before": {
                                 content: '""',
+                                flexShrink: 0,
                                 width: 6,
                                 height: 6,
                                 borderRadius: "50%",
@@ -220,24 +244,22 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                             left: 0,
                             right: 0,
                             textAlign: "center",
-                            fontSize: "0.6rem",
+                            fontSize: "0.62rem",
                             letterSpacing: "0.08em",
                             textTransform: "uppercase",
-                            color: "rgba(0,0,0,0.45)",
+                            color: "rgba(0,0,0,0.5)",
                             fontFamily: "'Montserrat', sans-serif",
-                            opacity: hovered ? 0 : 1,
-                            transition: "opacity 0.3s",
                             display: { xs: "block", md: "none" },
                         }}
                     >
-                        {t.tap}
+                        {hovered ? t.back : t.tap}
                     </Typography>
                 </Box>
 
                 {/* Details */}
                 <Box
                     sx={{
-                        p: { xs: 2, md: 3 },
+                        p: { xs: 2.5, sm: 2, md: 3 },
                         display: "flex",
                         flexDirection: "column",
                         flexGrow: 1,
@@ -248,7 +270,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                     <Typography
                         sx={{
                             color: "#1A1A1A",
-                            fontSize: { xs: "1rem", md: "1.3rem" },
+                            fontSize: { xs: "1.2rem", sm: "1rem", md: "1.3rem" },
                             fontFamily: "'Playfair Display', serif",
                             mb: 1,
                             lineHeight: 1.25,
@@ -259,7 +281,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                     <Typography
                         sx={{
                             color: "#5A5A5A",
-                            fontSize: { xs: "0.75rem", md: "0.85rem" },
+                            fontSize: { xs: "0.85rem", sm: "0.75rem", md: "0.85rem" },
                             lineHeight: 1.6,
                             fontWeight: 300,
                             fontFamily: "'Montserrat', sans-serif",
@@ -271,7 +293,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                     <Typography
                         sx={{
                             color: "#1A1A1A",
-                            fontSize: { xs: "0.7rem", md: "0.8rem" },
+                            fontSize: { xs: "0.8rem", sm: "0.7rem", md: "0.8rem" },
                             lineHeight: 1.6,
                             fontFamily: "'Montserrat', sans-serif",
                             mb: 2.5,
@@ -292,8 +314,9 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                         sx={{
                             backgroundColor: "#A88132",
                             color: "#FFFFFF",
-                            py: 1.3,
-                            fontSize: { xs: "0.7rem", md: "0.8rem" },
+                            py: { xs: 1.5, sm: 1.3 },
+                            minHeight: 44,
+                            fontSize: { xs: "0.78rem", sm: "0.7rem", md: "0.8rem" },
                             fontWeight: 600,
                             borderRadius: "50px",
                             textTransform: "uppercase",
@@ -382,8 +405,10 @@ const CorporateFeaturedGifts = () => {
                 <Box
                     sx={{
                         display: "grid",
-                        gridTemplateColumns: { xs: "repeat(2, 1fr)", md: "repeat(4, 1fr)" },
-                        gap: { xs: 1.5, md: 3 },
+                        gridTemplateColumns: { xs: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" },
+                        gap: { xs: 2.5, md: 3 },
+                        maxWidth: { xs: 420, sm: "none" },
+                        mx: "auto",
                     }}
                 >
                     {t.products.map((product, index) => (
