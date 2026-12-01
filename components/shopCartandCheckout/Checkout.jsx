@@ -81,6 +81,7 @@ export default function Checkout() {
   const [forceFocGiftPopup, setForceFocGiftPopup] = useState(false);
   // { isEligible: bool, giftsNeeded: number } — reported by FreeGiftFeature
   const [focGiftEligibility, setFocGiftEligibility] = useState({ isEligible: false, giftsNeeded: 0 });
+  const [overlappingBogoCampaigns, setOverlappingBogoCampaigns] = useState([]);
 
   // CONTEXT & HOOKS
   const t = useTranslations("Tabby")
@@ -1291,9 +1292,9 @@ export default function Checkout() {
       {cartProducts.length ? (
         <>
           <div className="mb-3">
-            <BogoProgress />
+            <BogoProgress hiddenUnlockedCampaigns={overlappingBogoCampaigns} />
           </div>
-          <BogoFeature />
+          <BogoFeature onOverlappingCampaignsChange={setOverlappingBogoCampaigns} />
           <form onSubmit={onOrder}>
             <div className="checkout-form">
               <div className="billing-info__wrapper text-uppercase">

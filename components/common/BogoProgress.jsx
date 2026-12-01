@@ -9,14 +9,17 @@ import { useBogoCampaigns, getBogoProgress } from "@/utils/bogo";
  * Buy X Get Y progress bar, e.g. "Buy 3 Get 1 Free — Add 1 more product to get your free item".
  * Renders one bar per active campaign that has products in the cart, nothing otherwise.
  */
-export default function BogoProgress({ className = "" }) {
+export default function BogoProgress({ className = "", hiddenUnlockedCampaigns = [] }) {
   const t = useTranslations();
   const { cartProducts } = useContextElement();
   const campaigns = useBogoCampaigns();
 
   const progress = useMemo(
-    () => getBogoProgress(campaigns, cartProducts),
-    [campaigns, cartProducts]
+    () =>
+      getBogoProgress(campaigns, cartProducts).filter(
+        (p) => !(p.unlocked && hiddenUnlockedCampaigns.includes(p.campaign))
+      ),
+    [campaigns, cartProducts, hiddenUnlockedCampaigns]
   );
 
   if (!progress.length) return null;
