@@ -79,7 +79,7 @@ const collections = [
         desc2Ar: "متوشحة بألوان علم دولة الإمارات النابضة: الأحمر والأخضر والأبيض والأسود، تحتفي مجموعة اليوم الوطني من أحمد المغربي بروح وطن بُني على الوحدة والرؤية والتميّز. احتفل بالمناسبة مع أطقم هدايا مصممة بعناية، صُنعت لتكريم الموظفين والعملاء والشركاء والأحبّة بأناقة عطور أحمد المغربي الخالدة.",
         poemEn: "A lasting fragrance, a nation's pride,\nWith hope and dreams forever our guide.\nIn every bottle, a story unfolds,\nOf treasured memories more precious than gold.",
         poemAr: "عبيرٌ يدوم، وفخر وطن،\nوالأمل والأحلام دليلنا إلى الأبد.\nفي كل زجاجة قصة تتكشف،\nعن ذكريات غالية أثمن من الذهب.",
-        image: "/assets/Corporate Gift Sets/NationalDay.jpeg",
+        image: "/assets/Corporate Gift Sets/nationalDayNew.jpeg",
         bg: "#FAF8F5",
     },
 ];
