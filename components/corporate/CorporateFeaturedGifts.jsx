@@ -18,6 +18,7 @@ const translations = {
         tap: "Tap to peek inside",
         cta: "Request Inquiry",
         includes: "Includes",
+        unit: "15ml",
         products: [
             {
                 id: 1,
@@ -63,6 +64,7 @@ const translations = {
         tap: "اضغط للاطلاع على المحتوى",
         cta: "طلب استفسار",
         includes: "يتضمن",
+        unit: "15 مل",
         products: [
             {
                 id: 1,
@@ -192,28 +194,6 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                         {t.badge}
                     </Box>
 
-                    <Box
-                        dir="ltr"
-                        sx={{
-                            position: "absolute",
-                            top: 14,
-                            [isRtl ? "left" : "right"]: 14,
-                            backgroundColor: "rgba(255,255,255,0.92)",
-                            color: "#7A6228",
-                            border: "1px solid #E6DAC0",
-                            px: 1.5,
-                            py: 0.5,
-                            borderRadius: "999px",
-                            fontSize: "0.65rem",
-                            fontWeight: 600,
-                            letterSpacing: "0.08em",
-                            fontFamily: "'Montserrat', sans-serif",
-                            zIndex: 2,
-                        }}
-                    >
-                        15ml
-                    </Box>
-
                     <Typography
                         sx={{
                             position: "absolute",
@@ -301,7 +281,7 @@ const ProductCard = ({ product, index, t, isRtl, onInquire }) => {
                         <Box component="span" sx={{ color: "#A88132", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
                             {t.includes}:
                         </Box>{" "}
-                        {product.includes.join(" | ")}
+                        {product.includes.map((item) => `${item} ${t.unit}`).join(" | ")}
                     </Typography>
                     <Button
                         fullWidth

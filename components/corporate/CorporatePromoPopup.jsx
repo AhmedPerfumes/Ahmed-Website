@@ -4,13 +4,17 @@ import CloseIcon from "@mui/icons-material/Close";
 import Image from "next/image";
 import { useLocale } from "next-intl";
 import { useEffect, useState } from "react";
+import {
+    UaeRibbonTopRight,
+    UaeRibbonBottomLeft,
+    UaeSkylineBackdrop,
+} from "@/components/common/ProductCard";
 
 const BASE = "/assets/Corporate Gift Sets";
-const SESSION_KEY = "corporate-promo-popup-seen";
 
 const translations = {
     en: {
-        eyebrow: "Featured Gift Set",
+        badge: "UAE National Day",
         name: "Fakhr Al Watan",
         desc: "An expression of heritage, prestige and timeless generosity. A distinguished gift crafted to leave a lasting impression.",
         includes: "Includes",
@@ -19,7 +23,7 @@ const translations = {
         close: "Close",
     },
     ar: {
-        eyebrow: "طقم هدايا مميز",
+        badge: "اليوم الوطني الإماراتي",
         name: "فخر الوطن",
         desc: "تعبير عن التراث والمكانة والكرم الخالد. هدية متميزة صُنعت لتترك انطباعاً لا يُنسى.",
         includes: "يتضمن",
@@ -36,14 +40,9 @@ const CorporatePromoPopup = () => {
     const [open, setOpen] = useState(false);
     const [showInside, setShowInside] = useState(false);
 
-    // Open once per browser session, shortly after the page loads
+    // Opens on every page load / refresh, shortly after the page renders
     useEffect(() => {
-        let seen = false;
-        try {
-            seen = sessionStorage.getItem(SESSION_KEY) === "1";
-        } catch (e) {}
-        if (seen) return;
-        const timer = setTimeout(() => setOpen(true), 1500);
+        const timer = setTimeout(() => setOpen(true), 1200);
         return () => clearTimeout(timer);
     }, []);
 
@@ -54,12 +53,7 @@ const CorporatePromoPopup = () => {
         return () => clearInterval(interval);
     }, [open]);
 
-    const handleClose = () => {
-        setOpen(false);
-        try {
-            sessionStorage.setItem(SESSION_KEY, "1");
-        } catch (e) {}
-    };
+    const handleClose = () => setOpen(false);
 
     const handleInquire = () => {
         handleClose();
@@ -82,23 +76,97 @@ const CorporatePromoPopup = () => {
             PaperProps={{
                 dir: isRtl ? "rtl" : "ltr",
                 sx: {
-                    borderRadius: "16px",
-                    backgroundColor: "#FAF8F5",
-                    overflow: "hidden",
+                    position: "relative",
+                    isolation: "isolate",
+                    borderRadius: { xs: "12px", md: "16px" },
                     m: { xs: 2, md: 4 },
-                    boxShadow: "0 24px 60px rgba(0,0,0,0.18)",
+                    overflow: "hidden",
+                    // Same surface as the UAE National Day product card
+                    background:
+                        "radial-gradient(ellipse 88% 68% at 50% 36%, #ffffff 0%, #fdfbf6 54%, #f6efe2 100%)",
+                    border: "1px solid rgba(196,168,114,0.55)",
+                    boxShadow: "0 24px 60px rgba(120,96,52,0.25)",
+                    "& .pc__uae-ribbon-tr": {
+                        position: "absolute",
+                        top: 0,
+                        right: 0,
+                        width: { xs: 90, md: 150 },
+                        height: "auto",
+                        pointerEvents: "none",
+                        zIndex: 4,
+                    },
+                    "& .pc__uae-ribbon-bl": {
+                        position: "absolute",
+                        bottom: 0,
+                        left: 0,
+                        width: { xs: 60, md: 96 },
+                        height: "auto",
+                        pointerEvents: "none",
+                        zIndex: 2,
+                    },
+                    "& .pc__uae-skyline": {
+                        position: "absolute",
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        display: "flex",
+                        alignItems: "flex-end",
+                        justifyContent: "center",
+                        pointerEvents: "none",
+                        zIndex: 0,
+                        overflow: "hidden",
+                    },
+                    "& .pc__uae-skyline-img": {
+                        display: "block",
+                        width: "104%",
+                        maxWidth: "none",
+                        height: "auto",
+                        opacity: 0.34,
+                        mixBlendMode: "multiply",
+                        userSelect: "none",
+                    },
+                    // Mirror the flag corners for RTL so they stay at the outer edges
+                    ...(isRtl && {
+                        "& .pc__uae-ribbon-tr": {
+                            position: "absolute",
+                            top: 0,
+                            left: 0,
+                            right: "auto",
+                            width: { xs: 90, md: 150 },
+                            height: "auto",
+                            transform: "scaleX(-1)",
+                            pointerEvents: "none",
+                            zIndex: 4,
+                        },
+                        "& .pc__uae-ribbon-bl": {
+                            position: "absolute",
+                            bottom: 0,
+                            right: 0,
+                            left: "auto",
+                            width: { xs: 60, md: 96 },
+                            height: "auto",
+                            transform: "scaleX(-1)",
+                            pointerEvents: "none",
+                            zIndex: 2,
+                        },
+                    }),
                 },
             }}
         >
+            <UaeSkylineBackdrop />
+            <UaeRibbonTopRight />
+            <UaeRibbonBottomLeft />
+
             <IconButton
                 onClick={handleClose}
                 aria-label={t.close}
                 sx={{
                     position: "absolute",
                     top: 10,
-                    [isRtl ? "left" : "right"]: 10,
-                    zIndex: 3,
-                    backgroundColor: "rgba(255,255,255,0.9)",
+                    [isRtl ? "right" : "left"]: 10,
+                    zIndex: 5,
+                    backgroundColor: "rgba(255,255,255,0.92)",
+                    border: "1px solid rgba(196,168,114,0.45)",
                     color: "#1A1A1A",
                     "&:hover": { backgroundColor: "#fff" },
                 }}
@@ -106,14 +174,23 @@ const CorporatePromoPopup = () => {
                 <CloseIcon fontSize="small" />
             </IconButton>
 
-            <Box sx={{ display: "flex", flexDirection: { xs: "column", md: "row" } }}>
+            <Box
+                sx={{
+                    position: "relative",
+                    zIndex: 1,
+                    display: "flex",
+                    flexDirection: { xs: "column", md: "row" },
+                    alignItems: "center",
+                }}
+            >
                 {/* Image */}
                 <Box
                     sx={{
                         position: "relative",
-                        flex: { md: "0 0 50%" },
+                        flex: { md: "0 0 48%" },
+                        width: { xs: "100%", md: "auto" },
                         aspectRatio: { xs: "4 / 3", md: "1 / 1" },
-                        backgroundColor: "#fff",
+                        mt: { xs: 5, md: 0 },
                     }}
                 >
                     <Image
@@ -123,6 +200,7 @@ const CorporatePromoPopup = () => {
                         sizes="(max-width: 900px) 90vw, 450px"
                         style={{
                             objectFit: "contain",
+                            mixBlendMode: "multiply",
                             opacity: showInside ? 0 : 1,
                             transition: "opacity 0.6s ease",
                         }}
@@ -134,6 +212,7 @@ const CorporatePromoPopup = () => {
                         sizes="(max-width: 900px) 90vw, 450px"
                         style={{
                             objectFit: "contain",
+                            mixBlendMode: "multiply",
                             opacity: showInside ? 1 : 0,
                             transition: "opacity 0.6s ease",
                         }}
@@ -145,31 +224,38 @@ const CorporatePromoPopup = () => {
                     sx={{
                         flex: 1,
                         p: { xs: 3, md: 5 },
+                        pb: { xs: 8, md: 5 },
                         display: "flex",
                         flexDirection: "column",
                         justifyContent: "center",
                         textAlign: isRtl ? "right" : "left",
                     }}
                 >
-                    <Typography
+                    <Box
                         sx={{
-                            color: "#A88132",
-                            letterSpacing: "0.2em",
-                            fontWeight: 500,
-                            fontSize: "0.75rem",
+                            alignSelf: "flex-start",
+                            background: "linear-gradient(135deg, #BF953F, #A88132)",
+                            color: "#fff",
+                            px: 2,
+                            py: 0.6,
+                            borderRadius: "999px",
+                            fontSize: "0.7rem",
+                            fontWeight: 600,
+                            letterSpacing: "0.08em",
                             textTransform: "uppercase",
-                            mb: 1.5,
                             fontFamily: "'Montserrat', sans-serif",
+                            boxShadow: "0 2px 8px rgba(168,129,50,0.3)",
+                            mb: 2,
                         }}
                     >
-                        {t.eyebrow}
-                    </Typography>
+                        {t.badge}
+                    </Box>
                     <Typography
                         component="h2"
                         sx={{
                             color: "#1A1A1A",
                             fontSize: { xs: "1.8rem", md: "2.4rem" },
-                            fontWeight: 400,
+                            fontWeight: 700,
                             fontFamily: "'Playfair Display', serif",
                             lineHeight: 1.15,
                             mb: 2,
