@@ -302,7 +302,7 @@ export default async function LocaleLayout({ children, params: { locale } }) {
         </MenuProvider>
         <div className="page-overlay" id="pageOverlay"></div>
         <ScrollTop />
-        <CountryMismatchPopup />
+        {/* <CountryMismatchPopup /> */}
       </IntlProviderClient>
     </div>
   );
