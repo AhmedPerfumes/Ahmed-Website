@@ -34,21 +34,21 @@ export async function generateMetadata({ params }) {
 }
 
 
-const ShopPage = async({ searchParams }) => {
+const ShopPage = async ({ searchParams }) => {
   const search = searchParams.q;
-  // console.log('000', search);
+  console.log('000', search);
   return (
     <>
       <Header14 />
       <main>
-        <Shop1 search={search}/>
+        <Shop1 search={search} />
       </main>
       <section className="d-none d-lg-block" style={{ height: "100%" }}>
         <Footer14 />
       </section>
       <section className="d-sm-block d-md-none bg-dark pt-5">
         <div className="MobileFooter">
-          <MobileFooter2/>
+          <MobileFooter2 />
         </div>
       </section>
     </>
