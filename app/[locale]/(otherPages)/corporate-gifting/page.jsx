@@ -169,87 +169,42 @@ const CorporateGiftingPage = ({ params }) => {
                     {
                         "@type": "ListItem",
                         "position": 1,
-                        "item": {
-                            "@type": "Product",
-                            "name": isArabic
+                        "name": isArabic
                             ? "طقم السفر للشركات للرجال 15 مل"
                             : "Corporate Travel Kit 15ML for Him",
-                            "sku": "FGD02379",
-                            "brand": {
-                                "@type": "Brand",
-                                "name": isArabic
-                                ? "أحمد المغربي للعطور"
-                                : "Ahmed Al Maghribi Perfumes"
-                            }
-                        }
+                        "url": `https://ae.ahmedalmaghribi.com/${isArabic ? "ar" : "en"}/corporate-gifting`
                     },
                     {
                         "@type": "ListItem",
                         "position": 2,
-                        "item": {
-                            "@type": "Product",
-                            "name": isArabic
+                        "name": isArabic
                             ? "طقم السفر للشركات للنساء 15 مل"
                             : "Corporate Travel Kit 15ML for Her",
-                            "sku": "FGD02381",
-                            "brand": {
-                                "@type": "Brand",
-                                "name": isArabic
-                                ? "أحمد المغربي للعطور"
-                                : "Ahmed Al Maghribi Perfumes"
-                            }
-                        }
+                        "url": `https://ae.ahmedalmaghribi.com/${isArabic ? "ar" : "en"}/corporate-gifting`
                     },
                     {
                         "@type": "ListItem",
                         "position": 3,
-                        "item": {
-                            "@type": "Product",
-                            "name": isArabic
+                        "name": isArabic
                             ? "طقم هدايا القلب للشركات للرجال 15 مل"
                             : "Corporate Heart 15ML Gift Set for Him",
-                            "sku": "FGD02382",
-                            "brand": {
-                                "@type": "Brand",
-                                "name": isArabic
-                                ? "أحمد المغربي للعطور"
-                                : "Ahmed Al Maghribi Perfumes"
-                            }
-                        }
+                        "url": `https://ae.ahmedalmaghribi.com/${isArabic ? "ar" : "en"}/corporate-gifting`
                     },
                     {
                         "@type": "ListItem",
                         "position": 4,
-                        "item": {
-                            "@type": "Product",
-                            "name": isArabic
+                        "name": isArabic
                             ? "طقم هدايا القلب للشركات للنساء 15 مل"
                             : "Corporate Heart 15ML Gift Set for Her",
-                            "sku": "FGD02383",
-                            "brand": {
-                                "@type": "Brand",
-                                "name": isArabic
-                                ? "أحمد المغربي للعطور"
-                                : "Ahmed Al Maghribi Perfumes"
-                            }
-                        }
+                        "url": `https://ae.ahmedalmaghribi.com/${isArabic ? "ar" : "en"}/corporate-gifting`
                     },
                     {
                         "@type": "ListItem",
                         "position": 5,
-                        "item": {
-                            "@type": "Product",
-                            "name": isArabic
+                        "name": isArabic
                             ? "طقم هدايا فخر الوطن للشركات"
                             : "Corporate Gift Set Fakhr Al Watan",
-                            "sku": "FGD02388",
-                            "brand": {
-                                "@type": "Brand",
-                                "name": isArabic
-                                ? "أحمد المغربي للعطور"
-                                : "Ahmed Al Maghribi Perfumes"
-                            }
-                        }
+                        "url": `https://ae.ahmedalmaghribi.com/${isArabic ? "ar" : "en"}/corporate-gifting`
                     }
                 ]
             }
