@@ -7,118 +7,394 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import he from "he";
-import { products1 } from "@/data/products/fashion";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import Pagination1 from "../common/Pagination1";
 import FreeGiftFeature from "@/components/FreeGiftFeature";
 import BogoFeature from "@/components/BogoFeature";
 import BogoProgress from "@/components/common/BogoProgress";
-import { data } from "jquery";
-import { useSearchParams } from "next/navigation";
-import { toast } from 'react-toastify';
+import { toast } from "react-toastify";
 import TamaraWidget from "@/components/TamaraWidget";
 import CompleteOrderSlider from "@/components/singleProduct/New/CompleteOrderSlider";
-import { setAccessToken, apiClient } from "@/lib/apiClient";
-// import { bogoProducts } from "@/components/BogoFeature";
+import Privacy from "@/components/otherPages/Privacy";
+import Terms from "@/components/otherPages/Terms";
+import {
+  setAccessToken,
+  getAccessToken,
+  clearAccessToken,
+  apiClient,
+} from "@/lib/apiClient";
+import {
+  sendOtpRequest,
+  verifyOtpRequest,
+  getOtpSentChannelLabel,
+} from "@/lib/otpClient";
+import { openModalUserlogin } from "@/utlis/aside";
+import styles from "./Checkout.module.css";
 
-const countries = [ "Abu Dhabi", "Ajman", "Al Ain", "Dubai", "Fujairah", "Ras Al Khaymah", "Sharjah", "Umm Al Quwain", ];
+const EMIRATES_LIST = [
+  "Abu Dhabi",
+  "Ajman",
+  "Al Ain",
+  "Dubai",
+  "Fujairah",
+  "Ras Al Khaymah",
+  "Sharjah",
+  "Umm Al Quwain",
+];
 
 const TABBY_COOLDOWN_KEY = "ahmed_tabby_cooldown_until";
-const TABBY_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes
+const TABBY_COOLDOWN_MS = 10 * 60 * 1000;
+const COD_AUTO_CONFIRM_SECONDS = 8;
 
 const formatTabbyCountdown = (totalSeconds) => {
   const mins = Math.floor(totalSeconds / 60);
   const secs = totalSeconds % 60;
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 };
 
+// Accepts 10 digits with leading 0 (0569177683) or 9 digits without leading 0 (569177683),
+// and strips +971 / 00971 if pasted from autofill.
+const sanitizeUaeMobileInput = (raw = "") => {
+  let digits = String(raw).replace(/\D/g, "");
+  if (digits.startsWith("00971")) {
+    digits = digits.slice(5);
+  } else if (digits.startsWith("971") && digits.length > 9) {
+    digits = digits.slice(3);
+  }
+  return digits.startsWith("0") ? digits.slice(0, 10) : digits.slice(0, 9);
+};
+
+// Canonical 10-digit UAE format (05XXXXXXXX / 0XXXXXXXXX) for backend APIs
+const normalizeUaeMobile = (raw = "") => {
+  const digits = sanitizeUaeMobileInput(raw);
+  if (/^[1-9]\d{8}$/.test(digits)) {
+    return `0${digits}`;
+  }
+  return digits;
+};
+
+const isValidUaeMobile = (raw = "") => /^0\d{9}$/.test(normalizeUaeMobile(raw));
+
+const getCartItemImage = (elm) => {
+  if (elm?.is_gift_card) return "/assets/images/gift-card.jpg";
+  const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
+  if (elm?.image) {
+    return elm.image.startsWith("http") ? elm.image : `${apiBase}storage/${elm.image}`;
+  }
+  if (elm?.images) {
+    try {
+      const parsed = Array.isArray(elm.images) ? elm.images : JSON.parse(elm.images);
+      if (Array.isArray(parsed) && parsed[0]) {
+        return parsed[0].startsWith("http") ? parsed[0] : `${apiBase}storage/${parsed[0]}`;
+      }
+    } catch {
+      // Fallback below
+    }
+  }
+  return "/assets/images/ahmed-favicon.png";
+};
+
+const TickIndicator = ({ selected }) => (
+  <span
+    className={`${styles.tickBox} ${selected ? styles.tickBoxSelected : ""}`}
+    aria-hidden="true"
+  >
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  </span>
+);
+
+const ChevronDownIcon = () => (
+  <svg
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <polyline points="6 9 12 15 18 9" />
+  </svg>
+);
+
+const CloseIcon = () => (
+  <svg
+    width="15"
+    height="15"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <line x1="18" y1="6" x2="6" y2="18" />
+    <line x1="6" y1="6" x2="18" y2="18" />
+  </svg>
+);
+
 export default function Checkout() {
-  // STATES
   const [tabbyRemainingSeconds, setTabbyRemainingSeconds] = useState(0);
   const [coupons, setCoupons] = useState([]);
   const [couponLoading, setCouponLoading] = useState(false);
   const [showCouponModal, setShowCouponModal] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
-  const [idDDActive, setIdDDActive] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedOption, setSelectedOption] = useState("cod");
+
+  // Payment starts UNSELECTED so user must consciously pick a method
+  const [selectedOption, setSelectedOption] = useState("");
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [createAccount, setCreateAccount] = useState(false);
   const [finalPriceState, setFinalPriceState] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isDisabled, setIsDisabled] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [OTPError, setOTPError] = useState(null);
-  const [OTPSuccess, setOTPSuccess] = useState(null);
-  const [isSendOTPLoading, setIsSendOTPLoading] = useState(false);
-  const [isOTPButton, setIsOTPButton] = useState(true);
-  const [isOTPVerified, setIsOTPVerified] = useState(false);
+
+  // Confirm Cash Order Blocker Modal + 8s Auto-Approve Timer State
+  const [showCodConfirmModal, setShowCodConfirmModal] = useState(false);
+  const [codCountdown, setCodCountdown] = useState(COD_AUTO_CONFIRM_SECONDS);
+
+  // Verified phone registry (canonical 10-digit UAE numbers verified in this session)
+  const [verifiedMobiles, setVerifiedMobiles] = useState([]);
+
+  // Guest Step-1 Contact OTP State (mints guest storeOrder JWT & unlocks coupons)
+  const [guestOtpStep, setGuestOtpStep] = useState("phone"); // "phone" | "code"
+  const [guestOtpCode, setGuestOtpCode] = useState("");
+  const [guestOtpChannel, setGuestOtpChannel] = useState("whatsapp");
+  const [guestOtpLoading, setGuestOtpLoading] = useState(false);
+  const [guestOtpError, setGuestOtpError] = useState(null);
+  const [guestOtpSuccess, setGuestOtpSuccess] = useState(null);
+  const [guestResendSeconds, setGuestResendSeconds] = useState(0);
+
+  // Delivery / COD OTP State (for Logged-In COD or unverified alt-shipping recipient)
+  const [deliveryOtpStep, setDeliveryOtpStep] = useState("phone"); // "phone" | "code"
+  const [deliveryOtpCode, setDeliveryOtpCode] = useState("");
+  const [deliveryOtpChannel, setDeliveryOtpChannel] = useState("whatsapp");
+  const [deliveryOtpLoading, setDeliveryOtpLoading] = useState(false);
+  const [deliveryOtpError, setDeliveryOtpError] = useState(null);
+  const [deliveryOtpSuccess, setDeliveryOtpSuccess] = useState(null);
+  const [deliveryResendSeconds, setDeliveryResendSeconds] = useState(0);
+
   const [couponCode, setCouponCode] = useState("");
   const [couponError, setCouponError] = useState(null);
   const [couponSuccess, setCouponSuccess] = useState(null);
   const [couponData, setCouponData] = useState(null);
   const [formData, setFormData] = useState({
-    shippingAddress: { first_name: "", last_name: "", mobile: "", email: "", country: "AE", area: "", building: "", emirates: "", },
-    billingAddress: { first_name: "", last_name: "", mobile: "", email: "", country: "AE", area: "", building: "", emirates: "", },
+    shippingAddress: {
+      first_name: "",
+      last_name: "",
+      mobile: "",
+      email: "",
+      country: "AE",
+      area: "",
+      building: "",
+      emirates: "",
+    },
+    billingAddress: {
+      first_name: "",
+      last_name: "",
+      mobile: "",
+      email: "",
+      country: "AE",
+      area: "",
+      building: "",
+      emirates: "",
+    },
     shippingAdd: false,
     note: "",
     password: "",
-    otp: "",
   });
   const [isOrderSummaryOpen, setIsOrderSummaryOpen] = useState(false);
   const [isEditingAddress, setIsEditingAddress] = useState(false);
   const [addressUpdateSuccess, setAddressUpdateSuccess] = useState(null);
-  // Address management
+
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
-  const [showAddressPanel, setShowAddressPanel] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState(null);
+  const [showManageAddressesModal, setShowManageAddressesModal] = useState(false);
+  const [manageDeleteTargetId, setManageDeleteTargetId] = useState(null);
+  const [manageActionLoadingId, setManageActionLoadingId] = useState(null);
+  const [activePolicyModal, setActivePolicyModal] = useState(null); // "privacy" | "terms" | null
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [addressSaving, setAddressSaving] = useState(false);
   const [addressSaveError, setAddressSaveError] = useState(null);
-  const [newAddressForm, setNewAddressForm] = useState({ area: "", building: "", emirates: "" });
+  const [newAddressForm, setNewAddressForm] = useState({
+    area: "",
+    building: "",
+    emirates: "",
+  });
   const [forceFocGiftPopup, setForceFocGiftPopup] = useState(false);
-  // { isEligible: bool, giftsNeeded: number } — reported by FreeGiftFeature
-  const [focGiftEligibility, setFocGiftEligibility] = useState({ isEligible: false, giftsNeeded: 0 });
+  const [focGiftEligibility, setFocGiftEligibility] = useState({
+    isEligible: false,
+    giftsNeeded: 0,
+  });
   const [overlappingBogoCampaigns, setOverlappingBogoCampaigns] = useState([]);
 
-  // CONTEXT & HOOKS
-  const t = useTranslations("Tabby")
-  const { shippingServiceCharges, vatTax, isLoading: isMenuLoading, error: isMenuError, currency, } = useMenu();
-  const {cartProducts, totalPrice, freeShippingFlag, setOrderDetails, setCouponDataContext, setCartProducts, removeGiftFromCart, promotionsContext, actualTotalPrice, hasPreBookItem } = useContextElement();
+  // REFS
+  const guestMobileInputRef = useRef(null);
+  const guestOtpInputRef = useRef(null);
+  const deliveryOtpInputRef = useRef(null);
+  const deliveryOtpVaultRef = useRef(null);
+  const deliverySectionRef = useRef(null);
+  const paymentSectionRef = useRef(null);
+  const termsSectionRef = useRef(null);
+  const guestTokenMobileRef = useRef(null);
+  const fetchedCouponsForMobileRef = useRef(null);
+  const hasCleaned = useRef(false);
+  const hasUserSelectedRef = useRef(false);
+  const hasTrackedCheckout = useRef(false);
+  const isSubmittingOrderRef = useRef(false);
+  const executeStoreOrderRef = useRef(null);
+
+  const t = useTranslations("Tabby");
+  const {
+    shippingServiceCharges,
+    vatTax,
+    isLoading: isMenuLoading,
+    error: isMenuError,
+    currency,
+  } = useMenu();
+  const {
+    cartProducts,
+    totalPrice,
+    freeShippingFlag,
+    setOrderDetails,
+    setCouponDataContext,
+    setCartProducts,
+    removeGiftFromCart,
+    promotionsContext,
+    hasPreBookItem,
+  } = useContextElement();
   const router = useRouter();
   const locale = useLocale();
+  const isRtl = locale === "ar";
   const { isLoggedIn } = useUser();
-  const hasCleaned = useRef(false);
-  const hasFetchedRef = useRef(false);
-  const hasUserSelectedRef = useRef(false); // Issue #1 fix: true once user manually picks an address
   const searchParams = useSearchParams();
-  const disablePlaceOrder = isLoading || (!isLoggedIn && !isOTPVerified) || (isLoggedIn && formData.shippingAdd && !isOTPVerified); 
 
-  // USE EFFECTS
+  // Normalized Mobile Numbers & Security Flags
+  const billingMobileRaw = (formData.billingAddress.mobile || "").trim();
+  const normalizedBillingMobile = normalizeUaeMobile(billingMobileRaw);
+
+  const deliveryMobileField = formData.shippingAdd ? "shippingAddress" : "billingAddress";
+  const deliveryMobileRaw = (formData[deliveryMobileField]?.mobile || "").trim();
+  const normalizedDeliveryMobile = normalizeUaeMobile(deliveryMobileRaw);
+
+  const isGuestBillingVerified =
+    !isLoggedIn &&
+    Boolean(normalizedBillingMobile) &&
+    verifiedMobiles.includes(normalizedBillingMobile);
+
+  const isDeliveryMobileVerified =
+    Boolean(normalizedDeliveryMobile) && verifiedMobiles.includes(normalizedDeliveryMobile);
+
+  // Guest can ONLY view/apply promo codes once their billing phone is OTP-verified;
+  // Logged-in users are already authenticated.
+  const isPromoUnlocked = isLoggedIn || isGuestBillingVerified;
+
+  // Does current state require delivery-level OTP (COD for any user, or alt-shipping)?
+  const requiresDeliveryOtp =
+    selectedOption === "cod" || Boolean(formData.shippingAdd);
+  const needsDeliveryOtpNow = requiresDeliveryOtp && !isDeliveryMobileVerified;
+
+  // Overall OTP gate:
+  // - Guest MUST verify billing mobile (for storeOrder JWT)
+  // - If COD or shippingAdd is active, active delivery mobile MUST also be verified
+  const isOtpBlocking =
+    (!isLoggedIn && !isGuestBillingVerified) || needsDeliveryOtpNow;
+
+  // Clear COD selection if cart contains pre-book item
   useEffect(() => {
-    if (hasPreBookItem) { setSelectedOption("paytabs"); }
-  }, [hasPreBookItem]);
+    if (hasPreBookItem && selectedOption === "cod") {
+      setSelectedOption("");
+    }
+  }, [hasPreBookItem, selectedOption]);
+
+  // Resend countdown timers
+  useEffect(() => {
+    if (guestResendSeconds <= 0) return;
+    const id = setInterval(() => {
+      setGuestResendSeconds((p) => (p <= 1 ? 0 : p - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [guestResendSeconds]);
+
+  useEffect(() => {
+    if (deliveryResendSeconds <= 0) return;
+    const id = setInterval(() => {
+      setDeliveryResendSeconds((p) => (p <= 1 ? 0 : p - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [deliveryResendSeconds]);
+
+  // SECURITY: If a Guest edits their verified billing mobile to a different number,
+  // revoke the issued guest JWT and purge any fetched/applied customer coupons immediately.
+  useEffect(() => {
+    if (isLoggedIn) return;
+    const issuedFor = guestTokenMobileRef.current;
+    if (issuedFor && normalizedBillingMobile !== issuedFor) {
+      clearAccessToken();
+      guestTokenMobileRef.current = null;
+      fetchedCouponsForMobileRef.current = null;
+      setVerifiedMobiles((prev) => prev.filter((m) => m !== issuedFor));
+      setGuestOtpStep("phone");
+      setGuestOtpCode("");
+      setGuestOtpSuccess(null);
+      setGuestOtpError(null);
+      setCoupons([]);
+      setCouponCode("");
+      setCouponData(null);
+      setCouponDataContext(null);
+      setCouponSuccess(null);
+      setCouponError(null);
+      setCartProducts((prev) =>
+        prev.map((item) => {
+          const { is_coupon, value, coupon_type, ...rest } = item;
+          return rest;
+        })
+      );
+    }
+  }, [isLoggedIn, normalizedBillingMobile, setCartProducts, setCouponDataContext]);
+
+  // Reset delivery OTP step if delivery mobile changes to an unverified number
+  useEffect(() => {
+    if (!isDeliveryMobileVerified) {
+      setDeliveryOtpStep("phone");
+      setDeliveryOtpCode("");
+      setDeliveryOtpSuccess(null);
+      setDeliveryOtpError(null);
+    }
+  }, [normalizedDeliveryMobile, isDeliveryMobileVerified]);
 
   const triggerTabbyCooldown = (customMessage) => {
     const until = Date.now() + TABBY_COOLDOWN_MS;
     try {
       localStorage.setItem(TABBY_COOLDOWN_KEY, until.toString());
-    } catch (e) {}
+    } catch {}
     setTabbyRemainingSeconds(Math.ceil(TABBY_COOLDOWN_MS / 1000));
 
-    // Auto-switch payment method away from Tabby to prevent dead-ends
-    setSelectedOption((prev) => {
-      if (prev === "tabby") {
-        return hasPreBookItem ? "paytabs" : "cod";
-      }
-      return prev;
-    });
+    // Reset to unselected instead of silently picking COD
+    setSelectedOption((prev) => (prev === "tabby" ? "" : prev));
 
-    const msg = customMessage || (locale === "ar"
-      ? "تم إيقاف خدمة تابي مؤقتاً لمدة 10 دقائق. يُرجى الدفع بالبطاقة أو الدفع عند الاستلام."
-      : "Tabby has been paused for 10 minutes. Please select Card or Cash on Delivery.");
+    const msg =
+      customMessage ||
+      (isRtl
+        ? "تم إيقاف خدمة تابي مؤقتاً لمدة 10 دقائق. يرجى اختيار طريقة دفع أخرى."
+        : "Tabby is paused for 10 minutes. Please select another payment method.");
 
     toast.warn(msg, {
       position: "bottom-right",
@@ -126,7 +402,6 @@ export default function Checkout() {
     });
   };
 
-  // Initialize and tick down Tabby cooldown
   useEffect(() => {
     const calculateRemaining = () => {
       try {
@@ -138,20 +413,16 @@ export default function Checkout() {
           return 0;
         }
         return Math.ceil(remainingMs / 1000);
-      } catch (e) {
+      } catch {
         return 0;
       }
     };
 
-    const initialRemaining = calculateRemaining();
-    setTabbyRemainingSeconds(initialRemaining);
-
+    setTabbyRemainingSeconds(calculateRemaining());
     const interval = setInterval(() => {
       const remaining = calculateRemaining();
       setTabbyRemainingSeconds(remaining);
-      if (remaining <= 0) {
-        clearInterval(interval);
-      }
+      if (remaining <= 0) clearInterval(interval);
     }, 1000);
 
     return () => clearInterval(interval);
@@ -159,17 +430,15 @@ export default function Checkout() {
 
   useEffect(() => {
     if (tabbyRemainingSeconds > 0 && selectedOption === "tabby") {
-      setSelectedOption(hasPreBookItem ? "paytabs" : "cod");
+      setSelectedOption("");
     }
-  }, [tabbyRemainingSeconds, selectedOption, hasPreBookItem]);
+  }, [tabbyRemainingSeconds, selectedOption]);
 
-  // Capture removeGiftFromCart in a ref so it can be called on unmount without re-subscribing to renders
   const removeGiftFromCartRef = useRef(removeGiftFromCart);
   useEffect(() => {
     removeGiftFromCartRef.current = removeGiftFromCart;
   });
 
-  // Clean up FOC gifts when leaving checkout — runs ONLY on unmount (empty deps [])
   useEffect(() => {
     return () => {
       removeGiftFromCartRef.current();
@@ -178,14 +447,15 @@ export default function Checkout() {
 
   useEffect(() => {
     if (hasCleaned.current) return;
-    // Check if any regular (non-gift, non-free) products are in BOGO
-    const hasBogoRegularItems = cartProducts.some((item) => 
-      !item.is_gift && 
-      promotionsContext.some((promo) => promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id))
+    const hasBogoRegularItems = cartProducts.some(
+      (item) =>
+        !item.is_gift &&
+        promotionsContext.some((promo) =>
+          promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
+        )
     );
-    
+
     if (!hasBogoRegularItems) {
-      // Only remove coupon properties from products that have no BOGO and no discount
       const cleanedCart = cartProducts.map((item) => {
         const hasDiscount = item.discount != null;
         if (!hasDiscount) {
@@ -196,27 +466,27 @@ export default function Checkout() {
       });
       setCartProducts(cleanedCart);
       setCouponDataContext(null);
-      hasCleaned.current = true; // prevent future runs
+      hasCleaned.current = true;
     }
   }, [cartProducts, promotionsContext, setCartProducts, setCouponDataContext]);
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // PHASE 1 — Instant localStorage pre-fill (zero network latency)
-  // Reads `user` and `address` from localStorage and populates the form
-  // immediately. This is the reliable fallback that always works, even on
-  // slow/offline mobile connections with no API response yet.
-  // ─────────────────────────────────────────────────────────────────────────
+  // Phase 1: Instant localStorage pre-fill for Logged-In users
   useEffect(() => {
     if (!isLoggedIn) return;
-    let firstName = "", lastName = "", email = "", mobile = "",
-        area = "", building = "", emirates = "";
+    let firstName = "",
+      lastName = "",
+      email = "",
+      mobile = "",
+      area = "",
+      building = "",
+      emirates = "";
 
     try {
       const userStr = localStorage.getItem("user");
       if (userStr) {
         const user = JSON.parse(atob(userStr));
         email = user.email || "";
-        mobile = user.phone || user.mobile || "";
+        mobile = sanitizeUaeMobileInput(user.phone || user.mobile || "");
         if (user.name) {
           const [f, ...lArr] = user.name.split(" ");
           firstName = f || "";
@@ -235,34 +505,45 @@ export default function Checkout() {
       }
     } catch {}
 
-    // Always set — localStorage is the ground truth for the instant fill.
-    // The API phase below will overwrite with fresher data when it arrives.
     setFormData((prev) => ({
       ...prev,
-      billingAddress:  { ...prev.billingAddress,  first_name: firstName, last_name: lastName, email, mobile, area, building, emirates },
-      shippingAddress: { ...prev.shippingAddress, first_name: firstName, last_name: lastName, email, mobile, area, building, emirates },
+      billingAddress: {
+        ...prev.billingAddress,
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        mobile,
+        area,
+        building,
+        emirates,
+      },
+      shippingAddress: {
+        ...prev.shippingAddress,
+        first_name: firstName,
+        last_name: lastName,
+        email,
+        mobile,
+        area,
+        building,
+        emirates,
+      },
     }));
   }, [isLoggedIn]);
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // PHASE 2 — API enrichment (fetches all saved addresses)
-  // Runs after Phase 1. When the API responds:
-  //   1. Displays all saved address tiles so user can switch between them.
-  //   2. Writes the default/first address back to localStorage so the NEXT
-  //      visit is also instant (keeps localStorage always up to date).
-  //   3. Overwrites form fields with the authoritative API data.
-  // ─────────────────────────────────────────────────────────────────────────
+  // Phase 2: Fetch saved addresses for Logged-In users
   useEffect(() => {
     if (!isLoggedIn) return;
     const raw = localStorage.getItem("user");
     if (!raw) return;
     let customer_id = null;
-    try { customer_id = JSON.parse(atob(raw)).id; } catch {}
+    try {
+      customer_id = JSON.parse(atob(raw)).id;
+    } catch {}
     if (!customer_id) return;
 
     apiClient("api/customerAddressDetails", {
       method: "POST",
-      body: JSON.stringify({  }),
+      body: JSON.stringify({}),
     })
       .then((res) => res.json())
       .then((data) => {
@@ -270,7 +551,6 @@ export default function Checkout() {
           const raw2 = localStorage.getItem("user");
           const userData = raw2 ? JSON.parse(atob(raw2)) : {};
           const parsed = data.addresses.map((addr) => {
-            // Extract building part if address starts with area
             let buildingVal = addr.address || "";
             const areaVal = addr.area || addr.city || "";
             if (areaVal && buildingVal.startsWith(areaVal)) {
@@ -281,44 +561,45 @@ export default function Checkout() {
               id: addr.id,
               name: addr.name || userData?.name || "",
               email: addr.email || userData?.email || "",
-              mobile: addr.phone || userData?.phone || "",
+              mobile: sanitizeUaeMobileInput(addr.phone || userData?.phone || ""),
               area: areaVal,
               building: buildingVal,
               emirates: addr.state || "",
               isDefault: addr.is_default === 1,
             };
           });
-          // Ensure only one address is marked as default (first wins)
+
           let foundDefault = false;
           const parsedSingle = parsed.map((a) => {
-            if (a.isDefault && !foundDefault) { foundDefault = true; return a; }
+            if (a.isDefault && !foundDefault) {
+              foundDefault = true;
+              return a;
+            }
             return { ...a, isDefault: false };
           });
           setSavedAddresses(parsedSingle);
 
-          // Pick the default (or first) address
           const def = parsedSingle.find((a) => a.isDefault) || parsedSingle[0];
           if (def) {
-            // ── Issue #2 fix: ALWAYS sync localStorage with the real DB default ──
-            // localStorage.address must only ever reflect the true default, not
-            // whatever address was clicked during a previous checkout session.
             try {
-              localStorage.setItem("address", btoa(JSON.stringify({
-                id: def.id,
-                city: def.area,
-                address: def.building,
-                state: def.emirates,
-                name: def.name,
-                email: def.email,
-                phone: def.mobile,
-                customer_id: userData.id,
-                is_default: 1,
-              })));
+              localStorage.setItem(
+                "address",
+                btoa(
+                  JSON.stringify({
+                    id: def.id,
+                    city: def.area,
+                    address: def.building,
+                    state: def.emirates,
+                    name: def.name,
+                    email: def.email,
+                    phone: def.mobile,
+                    customer_id: userData.id,
+                    is_default: 1,
+                  })
+                )
+              );
             } catch {}
 
-            // ── Issue #1 fix: only set form/selection if user hasn't manually picked ──
-            // If the API response arrives AFTER the user has already clicked a tile,
-            // we must NOT overwrite their choice.
             if (!hasUserSelectedRef.current) {
               setSelectedAddressId(def.id);
               const [firstName = "", ...lastArr] = (def.name || "").split(" ");
@@ -353,16 +634,49 @@ export default function Checkout() {
       .catch(() => {});
   }, [isLoggedIn]);
 
+  // SECURITY-HARDENED COUPON FETCH:
+  // - Logged-in: uses ONLY authenticated profile's phone/email (never arbitrary unverified typing).
+  // - Guest: strictly blocked until billingAddress.mobile has passed verifyOTP!
   useEffect(() => {
-    const { mobile, email } = formData.billingAddress;
-    if (hasFetchedRef.current) return;
-    if (!/^\d{10}$/.test(mobile)) return;
-    hasFetchedRef.current = true;
+    let targetMobile = "";
+    let targetEmail = "";
+
+    if (isLoggedIn) {
+      try {
+        const raw = localStorage.getItem("user");
+        const parsed = raw ? JSON.parse(atob(raw)) : null;
+        targetMobile = normalizeUaeMobile(parsed?.phone || parsed?.mobile || "");
+        targetEmail = parsed?.email || "";
+      } catch {}
+    } else if (isGuestBillingVerified) {
+      targetMobile = normalizedBillingMobile;
+      targetEmail = formData.billingAddress.email || "";
+    }
+
+    if (!/^0\d{9}$/.test(targetMobile)) return;
+    if (fetchedCouponsForMobileRef.current === targetMobile) return;
+    fetchedCouponsForMobileRef.current = targetMobile;
 
     const transformCouponData = (apiCoupons) => {
       if (!Array.isArray(apiCoupons)) return [];
-
-      return apiCoupons.filter(coupon => coupon.active === true).map((coupon) => ({id: coupon.couponCode, code: coupon.couponCode, title: coupon.promotionName, description: `Get ${coupon.value}${coupon.baseOn === "Percent" ? "%" : " AED"} off`, value: coupon.value, coupon_type: coupon.baseOn ? coupon.baseOn.toLowerCase() : 'percent', type: "customer", end_date: coupon.validTo, start_date: coupon.registrationDate, couponRegistrationId: coupon.couponRegistrationId, couponId: coupon.couponId, salesType: coupon.salesType, company: coupon.company, whsCode: coupon.whsCode }));
+      return apiCoupons
+        .filter((coupon) => coupon.active === true)
+        .map((coupon) => ({
+          id: coupon.couponCode,
+          code: coupon.couponCode,
+          title: coupon.promotionName,
+          description: `Get ${coupon.value}${coupon.baseOn === "Percent" ? "%" : " AED"} off`,
+          value: coupon.value,
+          coupon_type: coupon.baseOn ? coupon.baseOn.toLowerCase() : "percent",
+          type: "customer",
+          end_date: coupon.validTo,
+          start_date: coupon.registrationDate,
+          couponRegistrationId: coupon.couponRegistrationId,
+          couponId: coupon.couponId,
+          salesType: coupon.salesType,
+          company: coupon.company,
+          whsCode: coupon.whsCode,
+        }));
     };
 
     const fetchCoupons = async () => {
@@ -372,54 +686,85 @@ export default function Checkout() {
         const response = await fetch(apiUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ salesType: "EComm", company: "UAE", mobileNo: mobile, email: email }),
+          body: JSON.stringify({
+            salesType: "EComm",
+            company: "UAE",
+            mobileNo: targetMobile,
+            email: targetEmail,
+          }),
         });
         if (!response.ok) throw new Error(`API Error: ${response.status}`);
         const data = await response.json();
-        const transformedData = transformCouponData(data.data);
-        setCoupons(transformedData);
-      } catch (err) {
-        // console.error("Failed to fetch coupons:", err);
+        setCoupons(transformCouponData(data.data));
+      } catch {
         setCoupons([]);
-      } finally { setCouponLoading(false); }
+      } finally {
+        setCouponLoading(false);
+      }
     };
     fetchCoupons();
-
-  }, [formData.billingAddress.mobile]);
+  }, [isLoggedIn, isGuestBillingVerified, normalizedBillingMobile, formData.billingAddress.email]);
 
   useEffect(() => {
-    const finalPrice = !freeShippingFlag ? parseFloat(shippingServiceCharges[0]?.price) + totalPrice + parseFloat(shippingServiceCharges[1]?.price) : 0 + totalPrice + parseFloat(shippingServiceCharges[1]?.price);
+    if (!shippingServiceCharges?.length) return;
+    const finalPrice = !freeShippingFlag
+      ? parseFloat(shippingServiceCharges[0]?.price || 0) +
+        totalPrice +
+        parseFloat(shippingServiceCharges[1]?.price || 0)
+      : totalPrice + parseFloat(shippingServiceCharges[1]?.price || 0);
     setFinalPriceState(finalPrice);
-  }, [selectedOption]);
+  }, [selectedOption, freeShippingFlag, shippingServiceCharges, totalPrice]);
 
   useEffect(() => {
-    if (selectedOption !== "tabby" || tabbyRemainingSeconds > 0) return;
+    if (selectedOption !== "tabby" || tabbyRemainingSeconds > 0 || !shippingServiceCharges?.length)
+      return;
     const tabbyCardScript = document.createElement("script");
     tabbyCardScript.src = "https://checkout.tabby.ai/tabby-card.js";
     tabbyCardScript.async = true;
     document.body.appendChild(tabbyCardScript);
-    const finalPrice = !freeShippingFlag ? parseFloat(shippingServiceCharges[0]?.price) + totalPrice + parseFloat(shippingServiceCharges[1]?.price) : 0 + totalPrice + parseFloat(shippingServiceCharges[1]?.price);
-    tabbyCardScript.onload = () => { new window.TabbyCard({selector: "#tabbyCard", currency: "AED", lang: locale, price: finalPrice, size: "wide", theme: "black", header: true, });};
-    return () => { 
+    const finalPrice = !freeShippingFlag
+      ? parseFloat(shippingServiceCharges[0]?.price || 0) +
+        totalPrice +
+        parseFloat(shippingServiceCharges[1]?.price || 0)
+      : totalPrice + parseFloat(shippingServiceCharges[1]?.price || 0);
+    tabbyCardScript.onload = () => {
+      if (window.TabbyCard) {
+        new window.TabbyCard({
+          selector: "#tabbyCard",
+          currency: "AED",
+          lang: locale,
+          price: finalPrice,
+          size: "wide",
+          theme: "black",
+          header: true,
+        });
+      }
+    };
+    return () => {
       if (document.body.contains(tabbyCardScript)) {
         document.body.removeChild(tabbyCardScript);
       }
     };
-  }, [selectedOption, tabbyRemainingSeconds, freeShippingFlag, shippingServiceCharges, totalPrice, locale]);
+  }, [
+    selectedOption,
+    tabbyRemainingSeconds,
+    freeShippingFlag,
+    shippingServiceCharges,
+    totalPrice,
+    locale,
+  ]);
 
   useEffect(() => {
-    // 1) QA / Dev reset bypass
     if (searchParams.get("reset_tabby") === "1") {
       try {
         localStorage.removeItem(TABBY_COOLDOWN_KEY);
-      } catch (e) {}
+      } catch {}
       setTabbyRemainingSeconds(0);
-      toast.info(locale === "ar" ? "تمت إعادة تفعيل تابي" : "Tabby has been reset and re-enabled.", {
+      toast.info(isRtl ? "تمت إعادة تفعيل تابي" : "Tabby has been re-enabled.", {
         position: "bottom-right",
         autoClose: 3000,
       });
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
+      window.history.replaceState({}, "", window.location.pathname);
       return;
     }
 
@@ -431,40 +776,28 @@ export default function Checkout() {
       paymentMethod === "tabby" ||
       paymentStatus === "cancel" ||
       paymentStatus === "failure" ||
-      (errorMsg && (
-        errorMsg.toLowerCase().includes("tabby") ||
-        errorMsg.toLowerCase().includes("aborted the payment") ||
-        errorMsg.toLowerCase().includes("canceled the payment") ||
-        errorMsg.includes("ألغيت الدفعة") ||
-        errorMsg.includes("تابي")
-      ));
+      (errorMsg &&
+        (errorMsg.toLowerCase().includes("tabby") ||
+          errorMsg.toLowerCase().includes("aborted the payment") ||
+          errorMsg.toLowerCase().includes("canceled the payment") ||
+          errorMsg.includes("ألغيت الدفعة") ||
+          errorMsg.includes("تابي")));
 
     if (isTabbyFailure) {
       triggerTabbyCooldown(errorMsg);
       if (errorMsg) {
         setError(errorMsg);
-        toast.error(errorMsg, { position: "bottom-right", autoClose: 5000, hideProgressBar: false, closeOnClick: true, pauseOnHover: true, draggable: true, });
+        toast.error(errorMsg, { position: "bottom-right", autoClose: 5000 });
       }
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
+      window.history.replaceState({}, "", window.location.pathname);
     } else if (errorMsg) {
       setError(errorMsg);
-      toast.error(errorMsg, { position: "bottom-right", autoClose: 5000, hideProgressBar: false, closeOnClick: true, pauseOnHover: true, draggable: true, });
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
+      toast.error(errorMsg, { position: "bottom-right", autoClose: 5000 });
+      window.history.replaceState({}, "", window.location.pathname);
     }
-  }, [searchParams, locale]);
+  }, [searchParams, isRtl]);
 
-  // Auto-scroll to top when mobile summary is opened
-  useEffect(() => {
-    if (isOrderSummaryOpen && typeof window !== "undefined" && window.innerWidth < 1200) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  }, [isOrderSummaryOpen]);
-
-  // ---- GA4 begin_checkout (fires once on mount) ----
-  // The TikTok listener in layout.jsx auto-maps this to ttq.track("InitiateCheckout")
-  const hasTrackedCheckout = useRef(false);
+  // GA4 begin_checkout
   useEffect(() => {
     if (hasTrackedCheckout.current) return;
     if (!cartProducts || cartProducts.length === 0) return;
@@ -487,93 +820,75 @@ export default function Checkout() {
           })),
       },
     });
-  }, [cartProducts]);
+  }, [cartProducts, totalPrice]);
 
+  // COD Confirmation Modal: 8-second Auto-Approve Countdown & Escape key handler
+  useEffect(() => {
+    if (!showCodConfirmModal || isLoading) return;
+
+    setCodCountdown(COD_AUTO_CONFIRM_SECONDS);
+
+    const tickInterval = setInterval(() => {
+      setCodCountdown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    const autoApproveTimeout = setTimeout(() => {
+      if (executeStoreOrderRef.current && !isSubmittingOrderRef.current) {
+        executeStoreOrderRef.current();
+      }
+    }, COD_AUTO_CONFIRM_SECONDS * 1000);
+
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape" && !isSubmittingOrderRef.current) {
+        setShowCodConfirmModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      clearInterval(tickInterval);
+      clearTimeout(autoApproveTimeout);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showCodConfirmModal, isLoading]);
 
   const handleRadioChange = (event) => {
     const value = event.target.value;
     if (value === "tabby" && tabbyRemainingSeconds > 0) {
       toast.warn(
-        locale === "ar"
-          ? `خدمة تابي متوقفة مؤقتاً (متبقي ${formatTabbyCountdown(tabbyRemainingSeconds)}). يُرجى اختيار وسيلة دفع أخرى.`
-          : `Tabby is currently paused (${formatTabbyCountdown(tabbyRemainingSeconds)} remaining). Please choose Card or Cash on Delivery.`,
+        isRtl
+          ? `خدمة تابي متوقفة مؤقتاً (${formatTabbyCountdown(tabbyRemainingSeconds)}). يرجى اختيار طريقة دفع أخرى.`
+          : `Tabby is paused (${formatTabbyCountdown(tabbyRemainingSeconds)} left). Please select another payment method.`,
         { position: "bottom-right", autoClose: 4000 }
       );
       return;
     }
     setSelectedOption(value);
-  };
-
-  const updateAddress = async () => {
-    const billing = formData.billingAddress;
-    setAddressSaving(true);
-    setAddressSaveError(null);
-    try {
-      const addrPayload = { city: billing.area, address: billing.building, state: billing.emirates };
-      localStorage.setItem("address", btoa(JSON.stringify(addrPayload)));
-
-      // Also update via API
-      const raw = localStorage.getItem("user");
-      const token = localStorage.getItem("token");
-      const userData = raw ? JSON.parse(atob(raw)) : {};
-      const customer_id = userData.id;
-      if (customer_id && selectedAddressId) {
-        const resp = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/customerAddressUpdate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-          body: JSON.stringify({
-            address_id: selectedAddressId,
-            customer_id,
-            name: billing.first_name + " " + billing.last_name,
-            email: billing.email,
-            mobile: billing.mobile,
-            country: "AE",
-            address: `${billing.area} ${billing.building}`,
-            area: billing.area,
-            city: billing.emirates,
-            state: billing.emirates,
-            is_default: 1,
-          }),
-        });
-        const res = await resp.json();
-        // Update savedAddresses list
-        setSavedAddresses((prev) =>
-          prev.map((a) =>
-            a.id === selectedAddressId
-              ? { ...a, area: billing.area, building: billing.building, emirates: billing.emirates }
-              : a
-          )
-        );
-        if (res?.error === "Unauthorized" || res?.message === "Unauthorized") {
-          localStorage.removeItem("token"); localStorage.removeItem("user");
-        }
-      }
-      setAddressUpdateSuccess("Address updated successfully!");
-      setIsEditingAddress(false);
-      setTimeout(() => setAddressUpdateSuccess(null), 3000);
-    } catch (e) {
-      // // console.error("Failed to update address", e);
-      setAddressSaveError("Failed to update. Please try again.");
-    } finally {
-      setAddressSaving(false);
+    if (fieldErrors.payment_method) {
+      setFieldErrors((prev) => ({ ...prev, payment_method: undefined }));
     }
   };
 
   const selectSavedAddress = (addr) => {
-    // Issue #1 fix: mark that user has made a manual selection.
-    // This prevents Phase 2 (API response) from overwriting what the user clicked.
     hasUserSelectedRef.current = true;
     setSelectedAddressId(addr.id);
     setFormData((prev) => ({
       ...prev,
-      billingAddress: { ...prev.billingAddress, area: addr.area, building: addr.building, emirates: addr.emirates },
-      shippingAddress: { ...prev.shippingAddress, area: addr.area, building: addr.building, emirates: addr.emirates },
+      billingAddress: {
+        ...prev.billingAddress,
+        area: addr.area,
+        building: addr.building,
+        emirates: addr.emirates,
+        mobile: addr.mobile || prev.billingAddress.mobile,
+      },
+      shippingAddress: {
+        ...prev.shippingAddress,
+        area: addr.area,
+        building: addr.building,
+        emirates: addr.emirates,
+        mobile: addr.mobile || prev.shippingAddress.mobile,
+      },
     }));
-    // Issue #2 fix: do NOT write to localStorage here.
-    // localStorage.address must only reflect the real DB default (managed by
-    // Phase 2 and the dashboard save). Writing here was causing the wrong address
-    // to flash on the next checkout visit.
-    setShowAddressPanel(false);
   };
 
   const handleNewAddressChange = (e) => {
@@ -582,118 +897,295 @@ export default function Checkout() {
   };
 
   const saveNewAddress = async () => {
-    // 2-address limit: only Home and Other allowed
     if (!isEditingAddress && savedAddresses.length >= 2) {
-      setAddressSaveError("You can only save 2 addresses: Home and Other.");
+      setAddressSaveError(
+        isRtl ? "يمكنك حفظ عنوانين فقط (المنزل وآخر)." : "You can save up to 2 addresses."
+      );
       return;
     }
-    if (!newAddressForm.area.trim() || !newAddressForm.building.trim() || !newAddressForm.emirates.trim()) {
-      setAddressSaveError("All fields (Area, Building, Emirate) are required.");
+    if (
+      !newAddressForm.area.trim() ||
+      !newAddressForm.building.trim() ||
+      !newAddressForm.emirates.trim()
+    ) {
+      setAddressSaveError(
+        isRtl ? "يرجى تعبئة جميع الحقول." : "All address fields are required."
+      );
       return;
     }
     setAddressSaving(true);
     setAddressSaveError(null);
     try {
       const raw = localStorage.getItem("user");
-      const token = localStorage.getItem("token");
       const userData = raw ? JSON.parse(atob(raw)) : {};
       const customer_id = userData.id;
 
-      // Determine address ID (if editing, use selectedAddressId, otherwise -1)
       const isEditing = isEditingAddress;
-      const targetAddressId = isEditing ? selectedAddressId : -1;
+      const targetAddressId = isEditing ? (editingAddressId || selectedAddressId) : -1;
 
-      const resp = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/customerAddressUpdate`, {
+      const resp = await apiClient("api/customerAddressUpdate", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
         body: JSON.stringify({
           address_id: targetAddressId,
           customer_id,
           name: userData.name || "",
           email: userData.email || "",
-          mobile: userData.phone || "",
+          mobile: normalizeUaeMobile(userData.phone || formData.billingAddress.mobile || ""),
           country: "AE",
           address: `${newAddressForm.area} ${newAddressForm.building}`,
           area: newAddressForm.area,
           city: newAddressForm.emirates,
           state: newAddressForm.emirates,
-          is_default: isEditing ? (savedAddresses.find(a => a.id === targetAddressId)?.isDefault ? 1 : 0) : 0,
+          is_default: isEditing
+            ? savedAddresses.find((a) => a.id === targetAddressId)?.isDefault
+              ? 1
+              : 0
+            : savedAddresses.length === 0
+            ? 1
+            : 0,
         }),
       });
       const res = await resp.json();
-      
+
       if (isEditing) {
         setSavedAddresses((prev) =>
           prev.map((a) =>
-            a.id === selectedAddressId
-              ? { ...a, area: newAddressForm.area, building: newAddressForm.building, emirates: newAddressForm.emirates }
+            a.id === targetAddressId
+              ? {
+                  ...a,
+                  area: newAddressForm.area,
+                  building: newAddressForm.building,
+                  emirates: newAddressForm.emirates,
+                }
               : a
           )
         );
-        selectSavedAddress({ id: selectedAddressId, area: newAddressForm.area, building: newAddressForm.building, emirates: newAddressForm.emirates, name: userData.name || "", email: userData.email || "", mobile: userData.phone || "" });
+        if (targetAddressId === selectedAddressId) {
+          selectSavedAddress({
+            id: targetAddressId,
+            area: newAddressForm.area,
+            building: newAddressForm.building,
+            emirates: newAddressForm.emirates,
+            name: userData.name || "",
+            email: userData.email || "",
+            mobile: sanitizeUaeMobileInput(userData.phone || ""),
+          });
+        }
         setIsEditingAddress(false);
+        setEditingAddressId(null);
+        setAddressUpdateSuccess(isRtl ? "تم تحديث العنوان" : "Address updated.");
+        setTimeout(() => setAddressUpdateSuccess(null), 3000);
       } else {
         const newId = res?.id || res?.addresses?.id || Date.now();
+        const isFirst = savedAddresses.length === 0;
         const newAddr = {
           id: newId,
           name: userData.name || "",
           email: userData.email || "",
-          mobile: userData.phone || "",
+          mobile: sanitizeUaeMobileInput(userData.phone || ""),
           area: newAddressForm.area,
           building: newAddressForm.building,
           emirates: newAddressForm.emirates,
-          isDefault: false,
+          isDefault: isFirst,
         };
         setSavedAddresses((prev) => [...prev, newAddr]);
         selectSavedAddress(newAddr);
         setIsAddingNewAddress(false);
       }
       setNewAddressForm({ area: "", building: "", emirates: "" });
-      setShowAddressPanel(false);
-    } catch (e) {
-      setAddressSaveError("Failed to save address. Please try again.");
+    } catch {
+      setAddressSaveError(
+        isRtl ? "تعذر حفظ العنوان. حاول مرة أخرى." : "Could not save address. Please try again."
+      );
     } finally {
       setAddressSaving(false);
     }
   };
 
+  const handleSetDefaultSavedAddress = async (addr) => {
+    if (!addr || addr.isDefault) return;
+    setManageActionLoadingId(addr.id);
+    setAddressSaveError(null);
+    try {
+      const raw = localStorage.getItem("user");
+      const userData = raw ? JSON.parse(atob(raw)) : {};
+
+      const resp = await apiClient("api/customerAddressUpdate", {
+        method: "POST",
+        body: JSON.stringify({
+          address_id: addr.id,
+          customer_id: userData.id,
+          name: addr.name || userData.name || "",
+          email: addr.email || userData.email || "",
+          mobile: normalizeUaeMobile(addr.mobile || userData.phone || ""),
+          country: "AE",
+          address: `${addr.area} ${addr.building}`,
+          area: addr.area,
+          city: addr.area,
+          state: addr.emirates,
+          is_default: 1,
+        }),
+      });
+
+      if (resp.ok) {
+        setSavedAddresses((prev) =>
+          prev.map((a) => ({
+            ...a,
+            isDefault: a.id === addr.id,
+          }))
+        );
+        selectSavedAddress({ ...addr, isDefault: true });
+        try {
+          localStorage.setItem(
+            "address",
+            btoa(
+              JSON.stringify({
+                id: addr.id,
+                name: addr.name || userData.name || "",
+                email: addr.email || userData.email || "",
+                phone: addr.mobile || userData.phone || "",
+                country: "AE",
+                state: addr.emirates,
+                city: addr.emirates,
+                area: addr.area,
+                address: `${addr.area} ${addr.building}`,
+                customer_id: userData.id,
+                is_default: 1,
+              })
+            )
+          );
+        } catch {}
+      }
+    } catch {
+      setAddressSaveError(
+        isRtl ? "تعذر تعيين العنوان الافتراضي." : "Could not set default address."
+      );
+    } finally {
+      setManageActionLoadingId(null);
+    }
+  };
+
+  const handleConfirmDeleteSavedAddress = async (addr) => {
+    if (!addr) return;
+    setManageActionLoadingId(addr.id);
+    setAddressSaveError(null);
+    try {
+      const resp = await apiClient("api/customerAddressDelete", {
+        method: "POST",
+        body: JSON.stringify({ address_id: addr.id }),
+      });
+      const res = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setAddressSaveError(
+          res?.message || (isRtl ? "تعذر حذف العنوان." : "Failed to delete address.")
+        );
+        return;
+      }
+
+      const remaining = savedAddresses.filter((a) => a.id !== addr.id);
+      setSavedAddresses(remaining);
+      setManageDeleteTargetId(null);
+
+      if (remaining.length > 0) {
+        const nextSelected =
+          selectedAddressId === addr.id
+            ? remaining.find((a) => a.isDefault) || remaining[0]
+            : remaining.find((a) => a.id === selectedAddressId) || remaining[0];
+        selectSavedAddress(nextSelected);
+      } else {
+        setSelectedAddressId(null);
+        try {
+          localStorage.removeItem("address");
+        } catch {}
+        setFormData((prev) => ({
+          ...prev,
+          billingAddress: { ...prev.billingAddress, area: "", building: "", emirates: "" },
+          shippingAddress: { ...prev.shippingAddress, area: "", building: "", emirates: "" },
+        }));
+      }
+    } catch {
+      setAddressSaveError(
+        isRtl ? "تعذر حذف العنوان. حاول مرة أخرى." : "Failed to delete address. Please try again."
+      );
+    } finally {
+      setManageActionLoadingId(null);
+    }
+  };
+
   const handleChange = (event) => {
     const { name, value } = event.target;
-
     if (name.startsWith("shipping") || name.startsWith("billing")) {
       const addressField = name.startsWith("shipping") ? "shippingAddress" : "billingAddress";
       const fieldName = name.split(".")[1];
-      setFormData((prevData) => ({ ...prevData, [addressField]: { ...prevData[addressField], [fieldName]: value,},}));
+      const sanitizedVal =
+        fieldName === "mobile" ? sanitizeUaeMobileInput(value) : value;
+      setFormData((prevData) => ({
+        ...prevData,
+        [addressField]: {
+          ...prevData[addressField],
+          [fieldName]: sanitizedVal,
+        },
+      }));
+      const errKey = name.startsWith("shipping") ? `shipping_${fieldName}` : fieldName;
+      if (fieldErrors[errKey] || fieldErrors[fieldName]) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [errKey]: undefined,
+          [fieldName]: undefined,
+        }));
+      }
     } else {
-      setFormData((prevData) => ({ ...prevData, [name]: value, }));
+      setFormData((prevData) => ({ ...prevData, [name]: value }));
+    }
+  };
+
+  const handleDeliveryMobileInlineChange = (e) => {
+    const digits = sanitizeUaeMobileInput(e.target.value);
+    setFormData((prev) => ({
+      ...prev,
+      [deliveryMobileField]: {
+        ...prev[deliveryMobileField],
+        mobile: digits,
+      },
+    }));
+    setDeliveryOtpError(null);
+    if (fieldErrors.mobile || fieldErrors.shipping_mobile) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        mobile: undefined,
+        shipping_mobile: undefined,
+      }));
     }
   };
 
   const handleCheckboxChange = () => {
     setFormData((prevData) => {
-      const newSameAsShipping = !prevData.shippingAdd;
-      if (!newSameAsShipping) { setIsOTPButton(true); setIsOTPVerified(false); setOTPSuccess(null); setOTPError(null); }
-      return { 
-        ...prevData, 
-        shippingAdd: newSameAsShipping, 
-        shippingAddress: { first_name: "", last_name: "", mobile: "", email: "", area: "", building: "", emirates: "", }, };
+      const newShipDifferent = !prevData.shippingAdd;
+      return {
+        ...prevData,
+        shippingAdd: newShipDifferent,
+        shippingAddress: {
+          first_name: "",
+          last_name: "",
+          mobile: "",
+          email: "",
+          country: "AE",
+          area: "",
+          building: "",
+          emirates: "",
+        },
+      };
     });
-  };
-
-  const handleEmiratesChange = (event, emirates) => {
-    const { id } = event.target;
-    if (id.startsWith("shipping") || id.startsWith("billing")) {
-      const addressField = id.startsWith("shipping") ? "shippingAddress" : "billingAddress";
-      const fieldName = id.split(".")[1];
-      setFormData((prevData) => {
-        return { ...prevData, [addressField]: { ...prevData[addressField], [fieldName]: emirates, }, };
-      });
-    }
+    setDeliveryOtpStep("phone");
+    setDeliveryOtpCode("");
+    setDeliveryOtpSuccess(null);
+    setDeliveryOtpError(null);
   };
 
   const handleCouponChange = (e) => {
     setCouponCode(e.target.value);
     setCouponSuccess(null);
+    setCouponError(null);
     setCouponData(null);
     setCouponDataContext(null);
 
@@ -701,11 +1193,10 @@ export default function Checkout() {
       const { is_coupon, value, coupon_type, ...rest } = item;
       return rest;
     });
-
     setCartProducts(cleanedCart);
   };
 
-  const handleSelectCoupon = async (code, id) => {
+  const handleSelectCoupon = (code, id) => {
     setCouponData(null);
     setCouponCode(code);
     setCopiedId(id);
@@ -719,9 +1210,10 @@ export default function Checkout() {
     setTimeout(() => setCopiedId(null), 1400);
   };
 
-  const removeCoupon = (e) => {
+  const removeCoupon = () => {
     setCouponCode("");
     setCouponSuccess(null);
+    setCouponError(null);
     setCouponData(null);
     setCouponDataContext(null);
 
@@ -729,155 +1221,475 @@ export default function Checkout() {
       const { is_coupon, value, coupon_type, ...rest } = item;
       return rest;
     });
-
     setCartProducts(cleanedCart);
   };
 
-  // Coupons can never be applied to products in the "Gift Sets" category.
   const isGiftSetItem = (item) =>
     Number(item?.category_id) === 4 ||
-    String(item?.category_name || "").toLowerCase().replace(/[\s_-]+/g, "").includes("giftset");
+    String(item?.category_name || "")
+      .toLowerCase()
+      .replace(/[\s_-]+/g, "")
+      .includes("giftset");
+
+  const focusGuestOtpSection = () => {
+    if (deliverySectionRef.current) {
+      deliverySectionRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setTimeout(() => {
+      const target =
+        guestOtpStep === "code" ? guestOtpInputRef.current : guestMobileInputRef.current;
+      if (target) target.focus();
+    }, 320);
+  };
+
+  const focusDeliveryOtpSection = () => {
+    if (deliveryOtpVaultRef.current) {
+      deliveryOtpVaultRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => {
+        if (deliveryOtpInputRef.current) deliveryOtpInputRef.current.focus();
+      }, 320);
+    }
+  };
 
   const applyCoupon = async (e) => {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
 
-    const user = isLoggedIn ? JSON.parse(atob(localStorage.getItem("user"))) : null;
-    const code = couponCode.toLowerCase();
+    if (!isPromoUnlocked) {
+      setCouponError(
+        isRtl ? "يرجى تأكيد رقم الهاتف أولاً." : "Verify your mobile number first."
+      );
+      focusGuestOtpSection();
+      return;
+    }
 
     if (!couponCode.trim()) {
-      setCouponError("Coupon Code is Required");
+      setCouponError(isRtl ? "أدخل رمز الكوبون" : "Enter a promo code.");
       return;
     }
 
-    if (!isOTPVerified && !isLoggedIn) {
-      setCouponError("Please verify your mobile number first.");
-      return;
+    let authUser = null;
+    if (isLoggedIn) {
+      try {
+        authUser = JSON.parse(atob(localStorage.getItem("user")));
+      } catch {}
     }
+
+    const verifiedCouponMobile = isLoggedIn
+      ? normalizeUaeMobile(authUser?.phone || authUser?.mobile || "")
+      : normalizedBillingMobile;
+    const verifiedCouponEmail = isLoggedIn
+      ? authUser?.email || ""
+      : formData.billingAddress.email || "";
 
     const eligibleItems = cartProducts.filter((item) => {
-      const isBogoProduct = promotionsContext.some((promo) => promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id));
-      return !item.discount && !isBogoProduct && !item.is_gift && !item.collection_name && !isGiftSetItem(item);
+      const isBogoProduct = promotionsContext.some((promo) =>
+        promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
+      );
+      return (
+        !item.discount &&
+        !isBogoProduct &&
+        !item.is_gift &&
+        !item.collection_name &&
+        !isGiftSetItem(item)
+      );
     });
 
     if (eligibleItems.length === 0) {
-      setCouponError("This coupon is not applicable to the items in your cart.");
+      setCouponError(
+        isRtl
+          ? "هذا الكوبون لا ينطبق على منتجات الحقيبة."
+          : "This code does not apply to the items in your bag."
+      );
       setCouponCode("");
       return;
     }
 
+    const code = couponCode.trim().toLowerCase();
     const validCoupon = coupons.find((c) => c.code.toLowerCase() === code);
 
-    let payload = { company: "UAE", salesType: "EComm", couponRegistrationId: validCoupon ? validCoupon.couponRegistrationId : 0, couponCode: validCoupon ? "" : couponCode.trim(), mobileNo: user?.phone || formData.billingAddress.mobile, email: user?.email || formData.billingAddress.email, };
+    const payload = {
+      company: "UAE",
+      salesType: "EComm",
+      couponRegistrationId: validCoupon ? validCoupon.couponRegistrationId : 0,
+      couponCode: validCoupon ? "" : couponCode.trim(),
+      mobileNo: verifiedCouponMobile,
+      email: verifiedCouponEmail,
+    };
 
-    const res = await fetch(`${process.env.NEXT_PUBLIC_SMARTVIEW_API_URL}Coupon/ActiveCoupons`,
-      {
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_SMARTVIEW_API_URL}Coupon/ActiveCoupons`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        setCouponError(isRtl ? "رمز الكوبون غير صالح أو منتهي." : "Invalid or expired code.");
+        setCouponCode("");
+        return;
       }
-    );
 
-    if (!res.ok) {
-      setCouponError("Invalid or expired coupon code.");
-      setCouponCode("");
-      return;
+      const data = await res.json();
+      let apiCoupon = data.data && data.data[0];
+
+      if (apiCoupon && !validCoupon) {
+        apiCoupon = {
+          id: apiCoupon.couponCode,
+          code: apiCoupon.couponCode,
+          title: apiCoupon.promotionName,
+          description: apiCoupon.promotionName,
+          value: apiCoupon.value,
+          coupon_type:
+            apiCoupon.baseOn === "P" ||
+            apiCoupon.baseOn === "Percent" ||
+            apiCoupon.baseOn?.toLowerCase() === "percent"
+              ? "percent"
+              : "amount",
+          type: "customer",
+          end_date: apiCoupon.validTo,
+          start_date: apiCoupon.registrationDate,
+          couponRegistrationId: apiCoupon.couponRegistrationId,
+          salesType: apiCoupon.salesType,
+          company: apiCoupon.company,
+          whsCode: apiCoupon.whsCode,
+        };
+      }
+
+      const couponToApply = validCoupon || apiCoupon;
+      if (!couponToApply) {
+        setCouponError(isRtl ? "رمز الكوبون غير صالح أو منتهي." : "Invalid or expired code.");
+        setCouponCode("");
+        return;
+      }
+
+      const updatedCartProducts = cartProducts.map((item) => {
+        const isBogoProduct = promotionsContext.some((promo) =>
+          promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
+        );
+        const isEligible =
+          !item.discount && !isBogoProduct && !item.is_gift && !isGiftSetItem(item);
+        return {
+          ...item,
+          ...(isEligible
+            ? {
+                is_coupon: true,
+                value: couponToApply.value,
+                coupon_type: couponToApply.coupon_type,
+              }
+            : {}),
+        };
+      });
+
+      setCartProducts(updatedCartProducts);
+      setCouponError(null);
+      setCouponData(couponToApply);
+      setCouponDataContext(couponToApply);
+      setCouponSuccess(
+        isRtl ? `تم تطبيق الكوبون ${couponToApply.code}` : `Code ${couponToApply.code} applied.`
+      );
+    } catch {
+      setCouponError(isRtl ? "تعذر التحقق من الكوبون." : "Could not check code. Try again.");
     }
-
-    const data = await res.json();
-    let apiCoupon = data.data && data.data[0];
-
-    // Normalize API coupon if present
-    if (apiCoupon && !validCoupon) {
-      apiCoupon = {  id: apiCoupon.couponCode, code: apiCoupon.couponCode, title: apiCoupon.promotionName, description: apiCoupon.promotionName, value: apiCoupon.value, coupon_type: (apiCoupon.baseOn === "P" || apiCoupon.baseOn === "Percent" || apiCoupon.baseOn?.toLowerCase() === "percent") ? "percent" : "amount", type: "customer", end_date: apiCoupon.validTo, start_date: apiCoupon.registrationDate, couponRegistrationId: apiCoupon.couponRegistrationId, salesType: apiCoupon.salesType, company: apiCoupon.company, whsCode: apiCoupon.whsCode, };
-    }
-    const couponToApply = validCoupon || apiCoupon;
-    if (!couponToApply) {
-      setCouponError("Invalid or expired coupon code.");
-      setCouponCode("");
-      return;
-    }
-
-    const updatedCartProducts = cartProducts.map((item) => {
-      const isBogoProduct = promotionsContext.some((promo) => promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id));
-      const isEligible = !item.discount && !isBogoProduct && !item.is_gift && !isGiftSetItem(item);
-      return { ...item, ...(isEligible ? { is_coupon: true, value: couponToApply.value, coupon_type: couponToApply.coupon_type, } : {}), };
-    });
-
-    setCartProducts(updatedCartProducts); 
-    setCouponError(null);
-    setCouponData(couponToApply);
-    setCouponDataContext(couponToApply);
-    setCouponSuccess( `Applied Coupon: ${couponToApply.code} - ${couponToApply.title}` );
   };
 
-  const subTotalPrice = (elm) => {
-    if (elm.is_gift) { return <td>0.00{currency.symbol} (Free Gift)</td>; }
+  // Shared OTP API helpers (WhatsApp-first; SMS or Both on user fallback)
+  const requestOtpForMobile = async ({
+    rawMobile,
+    channel = "whatsapp",
+    setLoadingState,
+    setErrorState,
+    setSuccessState,
+    onSentSuccess,
+  }) => {
+    setLoadingState(true);
+    setErrorState(null);
+    setSuccessState(null);
+
+    if (!rawMobile) {
+      setErrorState(isRtl ? "أدخل رقم الهاتف المتحرك" : "Mobile number is required.");
+      setLoadingState(false);
+      return;
+    }
+
+    if (!isValidUaeMobile(rawMobile)) {
+      setErrorState(
+        isRtl
+          ? "أدخل رقم هاتف إماراتي صحيح (501234567 أو 0501234567)"
+          : "Enter a valid UAE mobile number (501234567 or 0501234567)."
+      );
+      setLoadingState(false);
+      return;
+    }
+
+    const canonicalMobile = normalizeUaeMobile(rawMobile);
+
+    try {
+      const result = await sendOtpRequest({
+        mobile: canonicalMobile,
+        channel,
+        flag: "checkout",
+      });
+
+      if (!result.ok) {
+        throw new Error(
+          isRtl ? "تعذر إرسال الرمز. حاول مرة أخرى." : "Could not send code. Please try again."
+        );
+      }
+
+      if (result.sent) {
+        setSuccessState(null);
+        setErrorState(null);
+        onSentSuccess(result.channel);
+      } else {
+        setErrorState(
+          result.message ||
+            (isRtl ? "تعذر إرسال الرمز." : "Could not send code to this number.")
+        );
+      }
+    } catch (err) {
+      setErrorState(err.message);
+    } finally {
+      setLoadingState(false);
+    }
+  };
+
+  const confirmOtpForMobile = async ({
+    rawMobile,
+    otpValue,
+    isGuestPrimary,
+    setLoadingState,
+    setErrorState,
+    setSuccessState,
+  }) => {
+    setLoadingState(true);
+    setErrorState(null);
+
+    const cleanOtp = (otpValue || "").trim();
+    if (!cleanOtp) {
+      setErrorState(isRtl ? "أدخل رمز التحقق" : "Enter the verification code.");
+      setSuccessState(null);
+      setLoadingState(false);
+      return;
+    }
+
+    if (!/^\d+$/.test(cleanOtp)) {
+      setErrorState(isRtl ? "رمز التحقق غير صالح" : "Invalid code.");
+      setSuccessState(null);
+      setLoadingState(false);
+      return;
+    }
+
+    const canonicalMobile = normalizeUaeMobile(rawMobile);
+
+    try {
+      const result = await verifyOtpRequest({
+        mobile: canonicalMobile,
+        otp: cleanOtp,
+        flag: "checkout",
+      });
+
+      if (!result.ok) {
+        throw new Error(
+          isRtl ? "تعذر التحقق من الرمز. حاول مرة أخرى." : "Verification failed. Please try again."
+        );
+      }
+
+      const { data } = result;
+      if (result.verified) {
+        setSuccessState(
+          result.message || (isRtl ? "تم التحقق من الرقم" : "Mobile number verified.")
+        );
+        setErrorState(null);
+        setVerifiedMobiles((prev) =>
+          prev.includes(canonicalMobile) ? prev : [...prev, canonicalMobile]
+        );
+
+        // Issue guest JWT only when guest verifies primary billing mobile (never clobber logged-in JWT)
+        if (!isLoggedIn && isGuestPrimary && data.access_token) {
+          setAccessToken(data.access_token);
+          guestTokenMobileRef.current = canonicalMobile;
+        } else if (!isLoggedIn && !getAccessToken() && data.access_token) {
+          setAccessToken(data.access_token);
+          guestTokenMobileRef.current = canonicalMobile;
+        }
+
+        if (fieldErrors.otp) {
+          setFieldErrors((prev) => ({ ...prev, otp: undefined }));
+        }
+
+        toast.success(isRtl ? "تم تأكيد رقم الهاتف" : "Mobile number verified.", {
+          position: "bottom-right",
+          autoClose: 2500,
+        });
+      } else {
+        setErrorState(
+          result.message || (isRtl ? "رمز التحقق غير صحيح" : "Incorrect code.")
+        );
+        setSuccessState(null);
+      }
+    } catch (err) {
+      setErrorState(err.message);
+    } finally {
+      setLoadingState(false);
+    }
+  };
+
+  const handleSendGuestOtp = (e, channel = "whatsapp", isResend = false) => {
+    if (e?.preventDefault) e.preventDefault();
+    requestOtpForMobile({
+      rawMobile: billingMobileRaw,
+      channel,
+      setLoadingState: setGuestOtpLoading,
+      setErrorState: setGuestOtpError,
+      setSuccessState: setGuestOtpSuccess,
+      onSentSuccess: (usedChannel) => {
+        setGuestOtpChannel(usedChannel || channel);
+        setGuestOtpStep("code");
+        setGuestResendSeconds(isResend ? 60 : 0);
+        setGuestOtpCode("");
+        setTimeout(() => {
+          if (guestOtpInputRef.current) guestOtpInputRef.current.focus();
+        }, 120);
+      },
+    });
+  };
+
+  const handleVerifyGuestOtp = (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    confirmOtpForMobile({
+      rawMobile: billingMobileRaw,
+      otpValue: guestOtpCode,
+      isGuestPrimary: true,
+      setLoadingState: setGuestOtpLoading,
+      setErrorState: setGuestOtpError,
+      setSuccessState: setGuestOtpSuccess,
+    });
+  };
+
+  const handleSendDeliveryOtp = (e, channel = "whatsapp", isResend = false) => {
+    if (e?.preventDefault) e.preventDefault();
+    requestOtpForMobile({
+      rawMobile: deliveryMobileRaw,
+      channel,
+      setLoadingState: setDeliveryOtpLoading,
+      setErrorState: setDeliveryOtpError,
+      setSuccessState: setDeliveryOtpSuccess,
+      onSentSuccess: (usedChannel) => {
+        setDeliveryOtpChannel(usedChannel || channel);
+        setDeliveryOtpStep("code");
+        setDeliveryResendSeconds(isResend ? 60 : 0);
+        setDeliveryOtpCode("");
+        setTimeout(() => {
+          if (deliveryOtpInputRef.current) deliveryOtpInputRef.current.focus();
+        }, 120);
+      },
+    });
+  };
+
+  const handleVerifyDeliveryOtp = (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    confirmOtpForMobile({
+      rawMobile: deliveryMobileRaw,
+      otpValue: deliveryOtpCode,
+      isGuestPrimary: !formData.shippingAdd,
+      setLoadingState: setDeliveryOtpLoading,
+      setErrorState: setDeliveryOtpError,
+      setSuccessState: setDeliveryOtpSuccess,
+    });
+  };
+
+  const renderSummaryItemPrice = (elm) => {
+    if (elm.is_gift) {
+      return (
+        <div className={styles.summaryItemPriceCol}>
+          <span className={styles.summaryGiftNote}>{isRtl ? "هدية مجانية" : "Free gift"}</span>
+        </div>
+      );
+    }
 
     const currentUTC = new Date();
     const currentGST = new Date(currentUTC.getTime() + 4 * 60 * 60 * 1000);
-    const current_date_time = currentGST.toISOString() .slice(0, 19).replace("T", " ");
+    const current_date_time = currentGST.toISOString().slice(0, 19).replace("T", " ");
     const bogoFreeQty = Number(elm.bogo_free_qty || 0);
     const paidQty = Math.max(0, (elm.quantity || 0) - bogoFreeQty);
     let itemPrice = elm.price;
 
-    // BOGO: show paid + free breakdown
     if (bogoFreeQty > 0) {
       return (
-        <td>
-          <span className="money price price-sale"> {currency.symbol} {(itemPrice * paidQty).toFixed(2)} </span>
-          <span className="money price price-old"> {currency.symbol} {(itemPrice * elm.quantity).toFixed(2)} </span>
-          <br /><span style={{ color: '#28a745', fontWeight: 'bold', fontSize: '12px' }}>🎁 {bogoFreeQty} FREE</span>
-        </td>
+        <div className={styles.summaryItemPriceCol}>
+          <span className={styles.priceCurrent}>
+            {(itemPrice * paidQty).toFixed(2)} {currency.symbol}
+          </span>
+          <span className={styles.priceOld}>
+            {(itemPrice * elm.quantity).toFixed(2)} {currency.symbol}
+          </span>
+          <span className={styles.summaryGiftNote}>
+            {bogoFreeQty} {isRtl ? "مجاناً" : "free"}
+          </span>
+        </div>
       );
     }
 
-    if ( elm?.discount && new Date(current_date_time) >= new Date(elm.discount.start_date) && new Date(current_date_time) <= new Date(elm.discount.end_date)) {
-      if (elm.discount.discount_type == "percent") { itemPrice = elm.price - (elm.price / 100) * elm.discount.value; } 
-      else if (elm.discount.discount_type == "amount") { itemPrice = elm.discount.final_price; }
+    if (
+      elm?.discount &&
+      new Date(current_date_time) >= new Date(elm.discount.start_date) &&
+      new Date(current_date_time) <= new Date(elm.discount.end_date)
+    ) {
+      if (elm.discount.discount_type === "percent") {
+        itemPrice = elm.price - (elm.price / 100) * elm.discount.value;
+      } else if (elm.discount.discount_type === "amount") {
+        itemPrice = elm.discount.final_price;
+      }
       return (
-        <td>
-          <span className="money price price-sale"> {currency.symbol} {(itemPrice * elm.quantity).toFixed(2)} </span>
-          <span className="money price price-old"> {currency.symbol} {(elm.price * elm.quantity).toFixed(2)} </span>
-        </td>
+        <div className={styles.summaryItemPriceCol}>
+          <span className={styles.priceCurrent}>
+            {(itemPrice * elm.quantity).toFixed(2)} {currency.symbol}
+          </span>
+          <span className={styles.priceOld}>
+            {(elm.price * elm.quantity).toFixed(2)} {currency.symbol}
+          </span>
+        </div>
       );
     }
 
-    if ( couponData && couponData.type === "customer" && elm.is_coupon ) {
-      const cType = (couponData.coupon_type || elm.coupon_type || "percent").toString().toLowerCase();
+    if (couponData && couponData.type === "customer" && elm.is_coupon) {
+      const cType = (couponData.coupon_type || elm.coupon_type || "percent")
+        .toString()
+        .toLowerCase();
       const cVal = Number(couponData.value ?? elm.value ?? 0);
-      if (cType === "percent" || cType === "p") { itemPrice = elm.price - (elm.price / 100) * cVal; } 
-      else if (cType === "amount" || cType === "a") { itemPrice = Math.max(0, elm.price - cVal); }
+      if (cType === "percent" || cType === "p") {
+        itemPrice = elm.price - (elm.price / 100) * cVal;
+      } else if (cType === "amount" || cType === "a") {
+        itemPrice = Math.max(0, elm.price - cVal);
+      }
       return (
-        <td>
-          <span className="money price price-sale"> {currency.symbol} {(itemPrice * elm.quantity).toFixed(2)} </span>
-          <span className="money price price-old"> {currency.symbol} {(elm.price * elm.quantity).toFixed(2)} </span>
-        </td>
+        <div className={styles.summaryItemPriceCol}>
+          <span className={styles.priceCurrent}>
+            {(itemPrice * elm.quantity).toFixed(2)} {currency.symbol}
+          </span>
+          <span className={styles.priceOld}>
+            {(elm.price * elm.quantity).toFixed(2)} {currency.symbol}
+          </span>
+        </div>
       );
     }
 
     return (
-      <td>
-        <span className="money price"> {currency.symbol} {(elm.price * elm.quantity).toFixed(2)} </span>
-      </td>
+      <div className={styles.summaryItemPriceCol}>
+        <span className={styles.priceCurrent}>
+          {(elm.price * elm.quantity).toFixed(2)} {currency.symbol}
+        </span>
+      </div>
     );
   };
 
-  const getColors = (status, idx) => {
-    const golds = ["#BB8502", "#D44F35", "#726060"];
-    const bgs = ["#FFF7E7", "#FFF3F0", "#F6F6F6"];
-    if (status === "expired") { return { color: "#9A9A9A", bg: "#F6F6F6" }; }
-    return { color: golds[idx % golds.length], bg: bgs[idx % bgs.length] };
-  };
-
-  const isExpired = (end_date) => { return new Date(end_date) < new Date(); };
+  const isExpired = (end_date) => new Date(end_date) < new Date();
 
   const mapProductsFromFormData = (products) => {
     const mapped = [];
     products.forEach((item) => {
       if (item.bogo_free_qty && item.bogo_free_qty > 0) {
         const paidQty = (item.quantity || 0) - item.bogo_free_qty;
-
-        // Paid portion
         if (paidQty > 0) {
           mapped.push({
             product_id: item.product_id,
@@ -889,13 +1701,11 @@ export default function Checkout() {
             coupon: item.coupon,
             discount: null,
             _original_discount: item._original_discount || null,
-            ...('is_coupon' in item && { is_coupon: item.is_coupon }),
-            ...('coupon_type' in item && { coupon_type: item.coupon_type }),
-            ...('value' in item && { value: item.value }),
+            ...("is_coupon" in item && { is_coupon: item.is_coupon }),
+            ...("coupon_type" in item && { coupon_type: item.coupon_type }),
+            ...("value" in item && { value: item.value }),
           });
         }
-
-        // BOGO free portion
         mapped.push({
           product_id: item.product_id,
           product_name: item.product_name,
@@ -906,11 +1716,10 @@ export default function Checkout() {
           coupon: [],
           discount: null,
           is_gift: true,
-          type: 'bogo',
+          type: "bogo",
           campaign: item.bogo_campaign,
         });
       } else {
-        // Regular product (no BOGO)
         mapped.push({
           product_id: item.product_id,
           product_name: item.product_name,
@@ -920,43 +1729,41 @@ export default function Checkout() {
           collection_name: item.collection_name || null,
           coupon: item.coupon,
           discount: item.discount,
-          ...('_original_discount' in item && { _original_discount: item._original_discount }),
-          ...('is_coupon' in item && { is_coupon: item.is_coupon }),
-          ...('is_gift' in item && { is_gift: item.is_gift }),
-          ...('coupon_type' in item && { coupon_type: item.coupon_type }),
-          ...('value' in item && { value: item.value }),
-          ...('campaign' in item && { campaign: item.campaign }),
-          ...('type' in item && { type: item.type }),
+          ...("_original_discount" in item && { _original_discount: item._original_discount }),
+          ...("is_coupon" in item && { is_coupon: item.is_coupon }),
+          ...("is_gift" in item && { is_gift: item.is_gift }),
+          ...("coupon_type" in item && { coupon_type: item.coupon_type }),
+          ...("value" in item && { value: item.value }),
+          ...("campaign" in item && { campaign: item.campaign }),
+          ...("type" in item && { type: item.type }),
         });
       }
     });
     return mapped;
   };
 
-  async function onOrder(event) {
-    event.preventDefault();
+  // Final network execution of api/storeOrder (called directly for online payments,
+  // or after the Confirm Cash Order modal / 8s timer for COD)
+  async function executeStoreOrder() {
+    if (isSubmittingOrderRef.current) return;
+    isSubmittingOrderRef.current = true;
+    setShowCodConfirmModal(false);
     setIsLoading(true);
     setError(null);
     setSuccess(null);
 
-    // ---- Pixel: Fire AddPaymentInfo on first Place Order attempt only ----
-    // Correct event for "Place Order" click — NOT Purchase (Purchase fires on Thank You page).
-    // useRef guard ensures this fires exactly once per checkout session,
-    // even if user clicks multiple times due to validation errors or slow API.
     try {
       const hasTrackedPlaceOrder = typeof window.__placeOrderTracked !== "undefined";
-
       if (!hasTrackedPlaceOrder && cartProducts && cartProducts.length > 0) {
-        window.__placeOrderTracked = true; // session-level guard (resets on page reload)
+        window.__placeOrderTracked = true;
 
-        // GA4 add_payment_info (TikTok listener maps to AddPaymentInfo)
         window.dataLayer = window.dataLayer || [];
         window.dataLayer.push({
           event: "add_payment_info",
           ecommerce: {
             currency: "AED",
             value: parseFloat(totalPrice || 0),
-            payment_type: selectedOption || "cod",
+            payment_type: selectedOption,
             items: cartProducts
               .filter((item) => !item.is_gift)
               .map((item) => ({
@@ -968,7 +1775,6 @@ export default function Checkout() {
           },
         });
 
-        // Meta Pixel: AddPaymentInfo is the correct pre-purchase event
         if (typeof window.fbq === "function") {
           window.fbq("track", "AddPaymentInfo", {
             content_ids: cartProducts
@@ -980,68 +1786,53 @@ export default function Checkout() {
           });
         }
       }
-    } catch (e) { /* tracking errors must never block order submission */ }
-
-    const billing = formData.billingAddress;
-    const newErrors = {};
-
-    if (!billing.first_name.trim()) newErrors.first_name = "First Name is required";
-    if (!billing.country.trim()) newErrors.country = "Country is required";
-    if (!billing.area.trim()) newErrors.area = "Area / Mantaqa is required";
-    if (!billing.building.trim()) newErrors.building = "Building / Villa / Apartment is required";
-    if (!billing.emirates.trim()) newErrors.emirates = "Emirate is required";
-    if (!billing.email.trim()) newErrors.email = "Email is required";
-    if (!billing.mobile.trim()) newErrors.mobile = "Mobile Number is required";
-    if (!isLoggedIn && !isOTPVerified) newErrors.otp = "OTP must be verified";
-
-    if (Object.keys(newErrors).length > 0) {
-      setFieldErrors(newErrors);
-      setIsLoading(false); 
-      return;
-    } else { 
-      setFieldErrors({}); 
+    } catch {
+      /* Tracking errors never block order submission */
     }
-
-    // ── Free Gift Gate ────────────────────────────────────────────────
-    // Block the order if the user is eligible for a free gift (multi-choice)
-    // but hasn't selected one yet. focGiftEligibility is reported live by
-    // FreeGiftFeature via the onEligibilityChange callback.
-    if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
-      setForceFocGiftPopup(true);
-      setIsLoading(false);
-      toast.warn(
-        "🎁 You have a free gift available! Please select it before placing your order.",
-        { position: "bottom-right", autoClose: 6000, hideProgressBar: false, closeOnClick: false, pauseOnHover: true, draggable: true }
-      );
-      return;
-    }
-    // ── End Free Gift Gate ────────────────────────────────────────────
 
     const shippingPrice = freeShippingFlag ? 0.0 : parseFloat(shippingServiceCharges[0].price);
     const shippingPriceVat = (shippingPrice / 100) * vatTax.percentage;
-    const finalPrice = parseFloat((!freeShippingFlag ? parseFloat(shippingServiceCharges[0].price) + totalPrice + parseFloat(shippingServiceCharges[1].price) + (selectedOption === "cod" ? parseFloat(shippingServiceCharges[2].price) : 0.0) : 0 + totalPrice + parseFloat(shippingServiceCharges[1].price) + (selectedOption === "cod" ? parseFloat(shippingServiceCharges[2].price) : 0.0)).toFixed(2));
+    const finalPrice = parseFloat(
+      (!freeShippingFlag
+        ? parseFloat(shippingServiceCharges[0].price) +
+          totalPrice +
+          parseFloat(shippingServiceCharges[1].price) +
+          (selectedOption === "cod" ? parseFloat(shippingServiceCharges[2].price) : 0.0)
+        : totalPrice +
+          parseFloat(shippingServiceCharges[1].price) +
+          (selectedOption === "cod" ? parseFloat(shippingServiceCharges[2].price) : 0.0)
+      ).toFixed(2)
+    );
     const servicePrice = shippingServiceCharges[1].price;
     const servicePriceVat = (servicePrice / 100) * vatTax.percentage;
     const codPrice = selectedOption === "cod" ? shippingServiceCharges[2].price : 0.0;
     const codPriceVat = (codPrice / 100) * vatTax.percentage;
     let userJson = null;
     if (isLoggedIn) {
-      const user = atob(localStorage.getItem("user"));
-      userJson = JSON.parse(user);
+      try {
+        userJson = JSON.parse(atob(localStorage.getItem("user")));
+      } catch {}
     }
 
-    const {
-      shippingAdd,
-      note,
-      password,
-      otp,
-      ...cleanFormData
-    } = formData;
-
-    const primaryCollection = cartProducts.find((p) => p.collection_name)?.collection_name || null;
+    const { shippingAdd, note, password, ...cleanFormData } = formData;
+    const normalizedFormData = {
+      ...cleanFormData,
+      billingAddress: {
+        ...cleanFormData.billingAddress,
+        mobile: normalizeUaeMobile(cleanFormData.billingAddress.mobile),
+      },
+      shippingAddress: {
+        ...cleanFormData.shippingAddress,
+        mobile: cleanFormData.shippingAddress.mobile
+          ? normalizeUaeMobile(cleanFormData.shippingAddress.mobile)
+          : "",
+      },
+    };
+    const primaryCollection =
+      cartProducts.find((p) => p.collection_name)?.collection_name || null;
 
     const additionalFields = {
-      ...cleanFormData,
+      ...normalizedFormData,
       collection_name: primaryCollection,
       products: mapProductsFromFormData(cartProducts),
       payment_method: selectedOption,
@@ -1059,6 +1850,7 @@ export default function Checkout() {
       codPriceVat,
       couponData,
     };
+
     try {
       const response = await apiClient("api/storeOrder", {
         method: "POST",
@@ -1066,41 +1858,40 @@ export default function Checkout() {
       });
 
       if (response.status === 401) {
-        if (localStorage.getItem('user')) {
-          localStorage.removeItem('user');
+        if (localStorage.getItem("user")) {
+          localStorage.removeItem("user");
         }
-
-        // If they were a guest user verified via OTP, they need to re-verify
-        // If they were logged in, they need to re-login
-        const errorMsg = isLoggedIn 
-          ? 'Your session has expired. Please login again.' 
-          : 'Mobile verification expired. Please verify your number again.';
-
+        const errorMsg = isLoggedIn
+          ? "Your session has expired. Please sign in again."
+          : "Mobile verification expired. Please verify your number again.";
         setError(errorMsg);
-
         setTimeout(() => {
-          // Redirecting to the combined login/register/OTP page
           window.location.reload();
         }, 2000);
-
-        return; // Stop execution
+        return;
       }
+
       const data = await response.json();
       if (!response.ok) {
-        if (selectedOption === 'tabby' || data.tabby_rejected || data.payment_method === 'tabby') {
+        if (
+          selectedOption === "tabby" ||
+          data.tabby_rejected ||
+          data.payment_method === "tabby"
+        ) {
           triggerTabbyCooldown(data.message || data.error);
         }
-        const errorMessage = data.message || data.error || "Failed to submit the data. Please try again.";
-        throw new Error(errorMessage);
+        throw new Error(
+          data.message || data.error || "Could not place order. Please try again."
+        );
       }
-      
-      if (data.message && data.message.split(" ")[0] == "Order") {
+
+      if (data.message && data.message.split(" ")[0] === "Order") {
         setSuccess(data.message);
         setError(null);
 
-        // Sanitize data.products using cartProducts to accurately preserve is_gift for each line item
         const sanitizedProducts = data.products?.map((item, idx) => {
-          const originalCartItem = cartProducts[idx] || cartProducts.find((cp) => cp.product_id === item.product_id);
+          const originalCartItem =
+            cartProducts[idx] || cartProducts.find((cp) => cp.product_id === item.product_id);
           return {
             ...item,
             is_gift: originalCartItem ? Boolean(originalCartItem.is_gift) : Boolean(item.is_gift),
@@ -1108,7 +1899,10 @@ export default function Checkout() {
           };
         });
 
-        const orderCampaign = data.campaign || cartProducts?.map((cp) => cp.campaign || cp.bogo_campaign).find(Boolean) || null;
+        const orderCampaign =
+          data.campaign ||
+          cartProducts?.map((cp) => cp.campaign || cp.bogo_campaign).find(Boolean) ||
+          null;
 
         setOrderDetails({
           ...data,
@@ -1116,14 +1910,37 @@ export default function Checkout() {
           products: sanitizedProducts || data.products,
         });
         setFormData({
-          shippingAddress: { first_name: "", last_name: "", mobile: "", email: "", area: "", building: "", emirates: "" },
-          billingAddress: {first_name: "", last_name: "", mobile: "", email: "", area: "", building: "", emirates: "" },
+          shippingAddress: {
+            first_name: "",
+            last_name: "",
+            mobile: "",
+            email: "",
+            country: "AE",
+            area: "",
+            building: "",
+            emirates: "",
+          },
+          billingAddress: {
+            first_name: "",
+            last_name: "",
+            mobile: "",
+            email: "",
+            country: "AE",
+            area: "",
+            building: "",
+            emirates: "",
+          },
           shippingAdd: false,
+          note: "",
+          password: "",
         });
         const orderCode = data.order_id || data.code;
         const queryParam = orderCode ? `?q=${btoa(orderCode)}` : "";
-        setTimeout(() => router.push(`/${locale}/shop-order-payment-complete${queryParam}`), 1000);
-      } else if (data.message && data.message.split(" ")[0] == "Redirecting") {
+        setTimeout(
+          () => router.push(`/${locale}/shop-order-payment-complete${queryParam}`),
+          1000
+        );
+      } else if (data.message && data.message.split(" ")[0] === "Redirecting") {
         setSuccess(data.message);
         setError(null);
         router.push(data.redirect_url);
@@ -1153,133 +1970,201 @@ export default function Checkout() {
         if (data["billingAddress.emirates"]) setError(data["billingAddress.emirates"]);
         setSuccess(null);
       }
-    } catch (error) {
-      if (selectedOption === 'tabby') {
-        triggerTabbyCooldown(error.message);
+    } catch (err) {
+      if (selectedOption === "tabby") {
+        triggerTabbyCooldown(err.message);
       }
-      setError(error.message);
+      setError(err.message);
     } finally {
       setIsLoading(false);
+      isSubmittingOrderRef.current = false;
     }
   }
 
-  async function sendOTP(e) {
-    e.preventDefault();
-    setIsSendOTPLoading(true);
+  executeStoreOrderRef.current = executeStoreOrder;
 
-    const targetMobile = !isLoggedIn ? formData.billingAddress.mobile : formData.shippingAddress.mobile;
-    const regex = /^\d{10}$/;
+  // Pre-submit validation & COD Modal Interceptor
+  function handleFormSubmit(event) {
+    event.preventDefault();
+    setError(null);
+    setSuccess(null);
 
-    if (targetMobile == "") {
-      setOTPError("Mobile Number is Required");
-      setOTPSuccess(null);
-      setIsSendOTPLoading(false);
+    const billing = formData.billingAddress;
+    const shipping = formData.shippingAddress;
+    const newErrors = {};
+
+    if (!billing.first_name.trim())
+      newErrors.first_name = isRtl ? "الاسم الأول مطلوب" : "First name is required.";
+    if (!billing.country.trim())
+      newErrors.country = isRtl ? "الدولة مطلوبة" : "Country is required.";
+    if (!billing.area.trim())
+      newErrors.area = isRtl ? "المنطقة مطلوبة" : "Area is required.";
+    if (!billing.building.trim())
+      newErrors.building = isRtl ? "المبنى / الفيلا مطلوب" : "Building or villa is required.";
+    if (!billing.emirates.trim())
+      newErrors.emirates = isRtl ? "الإمارة مطلوبة" : "Emirate is required.";
+    if (!billing.email.trim())
+      newErrors.email = isRtl ? "البريد الإلكتروني مطلوب" : "Email is required.";
+    if (!billing.mobile.trim()) {
+      newErrors.mobile = isRtl ? "رقم الهاتف مطلوب" : "Mobile number is required.";
+    } else if (!isValidUaeMobile(billing.mobile)) {
+      newErrors.mobile = isRtl
+        ? "أدخل رقم هاتف صحيح (501234567 أو 0501234567)"
+        : "Enter a valid mobile number (501234567 or 0501234567).";
+    }
+
+    if (formData.shippingAdd) {
+      if (!shipping.first_name.trim())
+        newErrors.shipping_first_name = isRtl ? "الاسم الأول مطلوب" : "First name is required.";
+      if (!shipping.area.trim())
+        newErrors.shipping_area = isRtl ? "المنطقة مطلوبة" : "Area is required.";
+      if (!shipping.building.trim())
+        newErrors.shipping_building = isRtl ? "المبنى مطلوب" : "Building is required.";
+      if (!shipping.emirates.trim())
+        newErrors.shipping_emirates = isRtl ? "الإمارة مطلوبة" : "Emirate is required.";
+      if (!shipping.email.trim())
+        newErrors.shipping_email = isRtl ? "البريد الإلكتروني مطلوب" : "Email is required.";
+      if (!shipping.mobile.trim() || !isValidUaeMobile(shipping.mobile))
+        newErrors.shipping_mobile = isRtl ? "أدخل رقم هاتف صحيح" : "Enter a valid mobile number.";
+    }
+
+    if (createAccount && !isLoggedIn && !formData.password.trim()) {
+      newErrors.password = isRtl ? "كلمة المرور مطلوبة" : "Password is required.";
+    }
+
+    if (!selectedOption) {
+      newErrors.payment_method = isRtl
+        ? "يرجى اختيار طريقة الدفع."
+        : "Please select a payment method.";
+    }
+
+    if (!isLoggedIn && !isGuestBillingVerified) {
+      newErrors.guest_otp = isRtl
+        ? "يرجى تأكيد رقم الهاتف أولاً."
+        : "Please verify your mobile number.";
+    } else if (selectedOption && needsDeliveryOtpNow) {
+      newErrors.delivery_otp =
+        selectedOption === "cod"
+          ? isRtl
+            ? "يرجى تأكيد رقم الهاتف للدفع عند الاستلام."
+            : "Verify your mobile number for cash on delivery."
+          : isRtl
+          ? "يرجى تأكيد رقم هاتف المستلم."
+          : "Verify the recipient mobile number.";
+    }
+
+    if (!termsAccepted) {
+      newErrors.terms = isRtl
+        ? "يرجى الموافقة على الشروط والأحكام."
+        : "Please agree to the terms and conditions.";
+    }
+
+    if (Object.keys(newErrors).length > 0) {
+      setFieldErrors(newErrors);
+
+      const errorKeys = Object.keys(newErrors);
+      if (
+        errorKeys.some((k) =>
+          [
+            "first_name",
+            "area",
+            "building",
+            "emirates",
+            "email",
+            "mobile",
+            "guest_otp",
+            "password",
+            "shipping_first_name",
+            "shipping_area",
+            "shipping_building",
+            "shipping_emirates",
+            "shipping_email",
+            "shipping_mobile",
+          ].includes(k)
+        )
+      ) {
+        if (newErrors.guest_otp && errorKeys.length === 1) {
+          focusGuestOtpSection();
+        } else if (deliverySectionRef.current) {
+          deliverySectionRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      } else if (newErrors.payment_method) {
+        if (paymentSectionRef.current) {
+          paymentSectionRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+      } else if (newErrors.delivery_otp) {
+        focusDeliveryOtpSection();
+      } else if (newErrors.terms && termsSectionRef.current) {
+        termsSectionRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      toast.error(
+        newErrors.payment_method ||
+          newErrors.guest_otp ||
+          newErrors.delivery_otp ||
+          newErrors.terms ||
+          (isRtl ? "يرجى مراجعة الحقول المطلوبة." : "Please check the required fields."),
+        { position: "bottom-right", autoClose: 4000 }
+      );
       return;
     }
-    
-    if (!regex.test(targetMobile)) {
-      setOTPError("Invalid Mobile Number");
-      setOTPSuccess(null);
-      setIsSendOTPLoading(false);
-      return;
-    }
-    setOTPError(null);
 
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/sendOTP`,
+    setFieldErrors({});
+
+    // Free Gift Gate
+    if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
+      setForceFocGiftPopup(true);
+      toast.warn(
+        isRtl
+          ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
+          : "Select your free gift before placing your order.",
         {
-          method: "POST",
-          body: JSON.stringify({ mobile: targetMobile }),
-          headers: { "Content-Type": "application/json" },
+          position: "bottom-right",
+          autoClose: 6000,
+          closeOnClick: false,
         }
       );
-
-      if (!response.ok) { throw new Error("Failed to submit the data. Please try again."); }
-
-      const data = await response.json();
-      if (data.message && data.message.split(" ")[0] == "OTP") {
-        setOTPSuccess(data.message);
-        setOTPError(null);
-        setIsOTPButton(false);
-      } else {
-        if (data["mobile"]) { setOTPSuccess(data["mobile"]); }
-        setOTPSuccess(null);
-      }
-    } catch (error) {
-      setOTPSuccess(error.message);
-    } finally {
-      setIsSendOTPLoading(false);
-    }
-  }
-
-  async function verifyOTP(e) {
-    e.preventDefault();
-    setIsSendOTPLoading(true);
-
-    const targetMobile = !isLoggedIn ? formData.billingAddress.mobile : formData.shippingAddress.mobile;
-    const regex = /^\d+$/;
-
-    if (formData.otp === "") {
-      setOTPError("OTP is Required");
-      setOTPSuccess(null);
-      setIsSendOTPLoading(false);
       return;
     }
-    
-    if (!regex.test(formData.otp)) {
-      setOTPError("Invalid OTP");
-      setOTPSuccess(null);
-      setIsSendOTPLoading(false);
+
+    // COD Intentional Blocker: open Confirm Cash Order modal (with 8s auto-approve timer)
+    if (selectedOption === "cod") {
+      setCodCountdown(COD_AUTO_CONFIRM_SECONDS);
+      setShowCodConfirmModal(true);
       return;
     }
-    setOTPError(null);
 
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/verifyOTP`,
-        {
-          method: "POST",
-          body: JSON.stringify({ mobile: targetMobile, otp: formData.otp, flag: "checkout", }),
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-
-      if (!response.ok) { throw new Error("Failed to submit the data. Please try again."); }
-
-      const data = await response.json();
-      if (data.message && data.message.split(" ")[0] === "Invalid") {
-        setOTPSuccess(null);
-        setOTPError(data.message);
-      } else if (data.message && data.message.split(" ")[0] === "OTP") {
-        setOTPSuccess(data.message);
-        setIsOTPVerified(true);
-        setIsDisabled(false);
-        setOTPError(null);
-        setAccessToken(data.access_token);
-      } else {
-        if (data["mobile"]) setOTPError(data["mobile"]);
-        if (data["otp"]) setOTPError(data["otp"]);
-        setOTPSuccess(null);
-      }
-    } catch (error) {
-      setOTPError(error.message);
-    } finally {
-      setIsSendOTPLoading(false);
-    }
+    executeStoreOrder();
   }
 
-  if (isMenuLoading) { return ( <div> <Pagination1 /> </div> ); }
-  if (isMenuError) { return <div>{isMenuError}</div>; }
+  if (isMenuLoading) {
+    return (
+      <div>
+        <Pagination1 />
+      </div>
+    );
+  }
+  if (isMenuError) {
+    return <div>{isMenuError}</div>;
+  }
 
-  // Price calculations and helpers for clean code
-  const shippingCost = !freeShippingFlag && shippingServiceCharges && shippingServiceCharges[0] ? parseFloat(shippingServiceCharges[0].price || 0) : 0;
-  const serviceFee = shippingServiceCharges && shippingServiceCharges[1] ? parseFloat(shippingServiceCharges[1].price || 0) : 0;
-  const codFee = selectedOption === "cod" && shippingServiceCharges && shippingServiceCharges[2] ? parseFloat(shippingServiceCharges[2].price || 0) : 0;
+  const shippingCost =
+    !freeShippingFlag && shippingServiceCharges && shippingServiceCharges[0]
+      ? parseFloat(shippingServiceCharges[0].price || 0)
+      : 0;
+  const serviceFee =
+    shippingServiceCharges && shippingServiceCharges[1]
+      ? parseFloat(shippingServiceCharges[1].price || 0)
+      : 0;
+  const codFeeAmount =
+    shippingServiceCharges && shippingServiceCharges[2]
+      ? parseFloat(shippingServiceCharges[2].price || 0)
+      : 0;
+  const codFee = selectedOption === "cod" ? codFeeAmount : 0;
   const finalOrderPrice = (totalPrice + shippingCost + serviceFee + codFee).toFixed(2);
 
   const vatRate = parseFloat(vatTax?.percentage || 0) / 100;
-  const calculateVatForAmount = (amount) => {
-    return amount - (amount / (1 + vatRate));
-  };
+  const calculateVatForAmount = (amount) => amount - amount / (1 + vatRate);
   const totalVat = (
     calculateVatForAmount(totalPrice) +
     calculateVatForAmount(shippingCost) +
@@ -1287,346 +2172,1406 @@ export default function Checkout() {
     calculateVatForAmount(codFee)
   ).toFixed(2);
 
-  return (
-    <>
-      {cartProducts.length ? (
-        <>
-          <div className="mb-3">
-            <BogoProgress hiddenUnlockedCampaigns={overlappingBogoCampaigns} />
-          </div>
-          <BogoFeature onOverlappingCampaignsChange={setOverlappingBogoCampaigns} />
-          <form onSubmit={onOrder}>
-            <div className="checkout-form">
-              <div className="billing-info__wrapper text-uppercase">
+  const totalItemQty = cartProducts.reduce((sum, item) => sum + Number(item.quantity || 1), 0);
 
-                  {/* ── Saved Address Cards — always visible at top for logged-in users ── */}
-                  {isLoggedIn && (
-                    <div className="checkout-addr-section">
-                      <div className="checkout-addr-section-label">
-                        <span className="checkout-addr-section-label__title">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                          Delivery Address
-                        </span>
-                        {addressUpdateSuccess && <span className="checkout-addr-success">Saved successfully</span>}
-                        {addressSaveError && !isAddingNewAddress && <span className="checkout-addr-error">{addressSaveError}</span>}
-                      </div>
+  const activeAddressTarget = formData.shippingAdd
+    ? formData.shippingAddress
+    : formData.billingAddress;
+  const formattedDeliveryAddress = [
+    activeAddressTarget.building,
+    activeAddressTarget.area,
+    activeAddressTarget.emirates,
+    "UAE",
+  ]
+    .filter(Boolean)
+    .join(", ");
 
-                      <div className="checkout-addr-row">
-                        {savedAddresses.map((addr, idx) => {
-                          const isSelected = selectedAddressId === addr.id;
-                          const isEditingThis = isEditingAddress && isSelected;
-                          return (
-                            <div
-                              key={addr.id}
-                              className={`checkout-addr-tile ${isSelected ? "checkout-addr-tile--selected" : ""}`}
-                              onClick={() => { if (!isEditingThis) { selectSavedAddress(addr); setIsEditingAddress(false); setAddressSaveError(null); } }}
-                            >
-                              <div className="checkout-addr-tile__header">
-                                <span className={`checkout-addr-tile__radio ${isSelected ? "checkout-addr-tile__radio--selected" : ""}`}></span>
-                                <span className="checkout-addr-tile__type">
-                                  {idx === 0 ? "Home" : "Other"}
-                                </span>
-                              </div>
+  // Delivery / COD Inline OTP Panel (used inside COD card, or inside Shipping section when shippingAdd is active on online payment)
+  const renderDeliveryOtpVault = (variant = "cod") => {
+    const isCodVariant = variant === "cod";
 
-                              {isSelected && (
-                                <button type="button" className="checkout-addr-tile__edit" title="Edit this address"
-                                  onClick={(e) => { 
-                                    e.stopPropagation(); 
-                                    setIsEditingAddress(true); 
-                                    setAddressSaveError(null); 
-                                    setNewAddressForm({
-                                      area: addr.area || "",
-                                      building: addr.building || "",
-                                      emirates: addr.emirates || ""
-                                    });
-                                  }}>
-                                  Edit
-                                </button>
-                              )}
-                              <div className="checkout-addr-tile__body">
-                                <p className="checkout-addr-tile__name" style={{ fontSize: "0.85rem", fontWeight: 600, color: "#1a1a1a", marginBottom: "4px" }}>
-                                  {addr.name || "—"} <span style={{ fontSize: "0.75rem", fontWeight: 400, color: "#777" }}>({addr.email || "—"})</span>
-                                </p>
-                                <p className="checkout-addr-tile__line">
-                                  <span className="checkout-addr-tile__line--street">{addr.building || "—"}</span>, {addr.area || "—"}{addr.emirates ? `, ${addr.emirates}` : ""}, <span className="checkout-addr-tile__line--country">UAE</span>
-                                </p>
-                              </div>
-                              <div className="checkout-addr-tile__footer">
-                                {addr.isDefault ? (
-                                  <span className="checkout-addr-tile__default">Primary</span>
-                                ) : (
-                                  <span></span>
-                                )}
-                                {isSelected && (
-                                  <span className="checkout-addr-tile__check">
-                                    <svg viewBox="0 0 12 10" width="10" height="10" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="1,5 4.5,8.5 11,1"/></svg>
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
+    if (isDeliveryMobileVerified) {
+      return (
+        <div
+          ref={deliveryOtpVaultRef}
+          className={`${styles.otpVault} ${styles.otpVaultVerified} ${
+            !isCodVariant ? styles.otpVaultStandalone : ""
+          }`}
+        >
+          <div className={styles.otpVerifiedRow}>
+            <p className={styles.otpVerifiedText}>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+              <span>
+                {isRtl
+                  ? `تم تأكيد الرقم (${normalizedDeliveryMobile})`
+                  : `Mobile verified (${normalizedDeliveryMobile})`}
+              </span>
+            </p>
 
-                      {/* + Add address & Manage Addresses row */}
-                      <div style={{ marginTop: "10px", paddingLeft: "4px", display: "flex", alignItems: "center", gap: "18px", flexWrap: "wrap" }}>
-                        {/* Only show Add New if user has fewer than 2 addresses (Home + Other limit) */}
-                        {savedAddresses.length < 2 && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => { setIsAddingNewAddress(true); setAddressSaveError(null); }}
-                              style={{
-                                background: "none", border: "none", padding: 0,
-                                color: "#a67b30", fontSize: "0.85rem", fontWeight: 600,
-                                cursor: "pointer", display: "inline-flex", alignItems: "center", gap: "6px"
-                              }}
-                            >
-                              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                              Add New Address
-                            </button>
-                            {/* Divider dot */}
-                            <span style={{ color: "#ccc", fontSize: "1rem", lineHeight: 1 }}>·</span>
-                          </>
-                        )}
-
-                        <Link
-                          href={`/${locale}/account_edit_address`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{
-                            color: "#555", fontSize: "0.85rem", fontWeight: 500,
-                            display: "inline-flex", alignItems: "center", gap: "6px",
-                            textDecoration: "none",
-                          }}
-                        >
-                          <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                          Manage Addresses
-                        </Link>
-                      </div>
-
-                    </div>
-                  )}
-
-                  {/* ── Guest Checkout Form ── */}
-                  {!isLoggedIn && (
-                    <>
-                      <h4>Billing Details</h4>
-                      <div className="row">
-                  <div className="col-md-6">
-                    <div className="form-floating my-3">
-                      <input type="text" className="form-control" id="checkout_first_name" placeholder=" " readOnly={isLoggedIn && !isEditingAddress} name="billingAddress.first_name" value={formData.billingAddress.first_name} onChange={handleChange} required />
-                      <label htmlFor="checkout_first_name">First Name</label>
-                      {fieldErrors.first_name && ( <div style={{ color: "red", fontSize: "0.85rem" }}> {fieldErrors.first_name} </div> )}
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="form-floating my-3">
-                      <input type="text" className="form-control" id="checkout_last_name" placeholder=" " readOnly={isLoggedIn && !isEditingAddress} name="billingAddress.last_name" value={formData.billingAddress.last_name} onChange={handleChange} />
-                      <label htmlFor="checkout_last_name">Last Name</label>
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="search-field my-3">
-                      <div className={`form-label-fixed hover-container ${ idDDActive ? "js-content_visible" : "" }`}>
-                        <label htmlFor="country" className="form-label"> Country / Region* </label>
-                        <div className="js-hover__open">
-                          <input type="text" className="form-control form-control-lg search-field__actor" id="country" name="billingAddress.country" value="United Arab Emirates" readOnly placeholder="United Arab Emirates"/>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {/* Area and Building — side by side */}
-                  <div className="col-md-6">
-                    <div className="form-floating mt-3 mb-3">
-                      <input type="text" className="form-control" id="checkout_street_address" placeholder=" " readOnly={isLoggedIn && !isEditingAddress} name="billingAddress.area" value={formData.billingAddress.area} onChange={handleChange} maxLength={15} required />
-                      <label htmlFor="checkout_company_name"> Area / Mantaqa * </label>
-                      {fieldErrors.area && ( <div style={{ color: "red", fontSize: "0.85rem" }}> {fieldErrors.area} </div> )}
-                    </div>
-                  </div>
-                  <div className="col-md-6">
-                    <div className="form-floating mt-3 mb-3">
-                      <input type="text" className="form-control" id="checkout_street_address_2" placeholder=" " name="billingAddress.building" readOnly={isLoggedIn && !isEditingAddress} value={formData.billingAddress.building} onChange={handleChange} required />
-                      <label htmlFor="checkout_company_name"> Building / Villa / Apartment </label>
-                      {fieldErrors.building && ( <div style={{ color: "red", fontSize: "0.85rem" }}> {fieldErrors.building} </div> )}
-                    </div>
-                  </div>
-
-                  {/* Emirates — half width */}
-                  <div className="col-md-6">
-                    <div className="search-field my-3">
-                      <div className={`form-label-fixed hover-container ${ idDDActive ? "js-content_visible" : "" }`} >
-                        <label htmlFor="search-dropdown" className="form-label" > Emirates* </label>
-                        <div className="js-hover__open">
-                          <input type="text" className="form-control form-control-lg search-field__actor search-field__arrow-down" id="search-dropdown" name="billingAddress.emirates" value={formData.billingAddress.emirates} readOnly={isLoggedIn && !isEditingAddress} placeholder="Select Emirate..." onClick={() => { if (!isLoggedIn || isEditingAddress) setIdDDActive((pre) => !pre); }} required />
-                        </div>
-                        <div className="filters-container js-hidden-content mt-2">
-                          <div className="search-field__input-wrapper">
-                            <input type="text" className="search-field__input form-control form-control-sm bg-lighter border-lighter" placeholder="Search" onChange={(e) => {setSearchQuery(e.target.value);}}/>
-                          </div>
-                          <ul className="search-suggestion list-unstyled">
-                            {countries.filter((elm) => elm.toLowerCase().includes(searchQuery.toLowerCase())).map((elm, i) => (
-                              <li id="billingAddress.emirates" onClick={(e) => { handleEmiratesChange(e, elm); setIdDDActive(false); }} key={i} className="search-suggestion__item js-search-select"> {elm} </li>
-                            ))}
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Email + Mobile — side by side */}
-                  <div className="col-md-6">
-                    <div className="form-floating my-3">
-                      <input type="email" className="form-control" id="billingAddress.email" placeholder=" " name="billingAddress.email" readOnly={isLoggedIn && !isEditingAddress} value={formData.billingAddress.email} onChange={handleChange} required />
-                      <label htmlFor="checkout_email">Email Address *</label>
-                    </div>
-                  </div>
-
-                  <div className="col-md-6">
-                    <div className="form-floating my-3">
-                      <input type="tel" className="form-control" id="checkout_billing_mobile" placeholder=" " name="billingAddress.mobile" readOnly={isLoggedIn && !isEditingAddress} value={formData.billingAddress.mobile} onChange={handleChange} required />
-                      <label htmlFor="checkout_phone"> Mobile Number* </label>
-                    </div>
-                  </div>
-
-                  {!isLoggedIn && (
-                    <div className="col-md-12">
-                      {OTPError ? ( <div style={{ color: "red" }}>{OTPError}</div> ) : ( <div style={{ color: "green" }}>{OTPSuccess}</div> )}
-                      {isOTPButton ? ( <button className="btn btn-primary w-100 text-uppercase" type="button" disabled={isSendOTPLoading} onClick={sendOTP} > {isSendOTPLoading ? "Loading..." : "Send OTP"} </button> ) : ( 
-                        <>
-                        {!isOTPVerified && ( 
-                          <>
-                            <div className="form-floating my-3">
-                              <input type="number" className="form-control" id="billing_otp" placeholder=" " name="otp" value={formData.otp} onChange={handleChange} />
-                              <label htmlFor="billing_otp"> OTP (Eg. 1234)* </label>
-                            </div>
-                            <button className="btn btn-primary w-100 text-uppercase" type="button" disabled={isSendOTPLoading} onClick={verifyOTP} >
-                              {isSendOTPLoading ? "Loading..." : "Verify OTP"} 
-                            </button>
-                          </>
-                        )}
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="col-md-12">
-                    <div className="form-check mt-3 mb-3 d-flex align-items-center flex-wrap gap-4 p-0">
-                      <div className="d-flex align-items-center">
-                        <input className="form-check-input form-check-input_fill m-0 me-2" type="checkbox" defaultValue="" id="create_account" onClick={(prev) => setCreateAccount(!createAccount)} name="create_account" />
-                        <label className="form-check-label mb-0" htmlFor="create_account" style={{ cursor: "pointer" }} > CREATE AN ACCOUNT? </label>
-                      </div>
-                      <Link href={`/${locale}/login_register`} className="text-decoration-underline" style={{ fontSize: "0.9rem", color: "#666" }}>
-                        ALREADY HAVE AN ACCOUNT?
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </>
+            {(isLoggedIn || formData.shippingAdd) && (
+              <button
+                type="button"
+                className={styles.otpLinkBtn}
+                onClick={() => {
+                  setVerifiedMobiles((prev) =>
+                    prev.filter((m) => m !== normalizedDeliveryMobile)
+                  );
+                  setDeliveryOtpStep("phone");
+                  setDeliveryOtpCode("");
+                  setDeliveryOtpSuccess(null);
+                  setDeliveryOtpError(null);
+                }}
+              >
+                {isRtl ? "تغيير" : "Change"}
+              </button>
             )}
+          </div>
+        </div>
+      );
+    }
 
-            <div className="row">
-              <div className="col-md-12">
-                <div className="form-check mb-3 mt-3 d-flex align-items-center p-0">
-                  <input className="form-check-input form-check-input_fill m-0 me-2" type="checkbox" defaultValue="" id="ship_different_address" onClick={handleCheckboxChange} name="shipping" />
-                  <label className="form-check-label mb-0" htmlFor="ship_different_address" style={{ cursor: "pointer" }}> SHIP TO A DIFFERENT ADDRESS? </label>
-                </div>
-              </div>
-                  {formData.shippingAdd && (
-                    <div className="accordion mt-3" id="shippingAddressAccordion" >
-                      <div className="accordion-item">
-                        <h4 className="accordion-header" id="headingShipping" > Shipping Details </h4>
-                        <div id="collapseShipping" className="accordion-collapse collapse show" aria-labelledby="headingShipping" data-bs-parent="#shippingAddressAccordion" >
-                          <div>
-                            <div className="row">
-                              <div className="col-md-6">
-                                <div className="form-floating my-3">
-                                  <input type="text" className="form-control" id="shipping_first_name" placeholder=" " name="shippingAddress.first_name" value={ formData.shippingAddress.first_name } onChange={handleChange} required />
-                                  <label htmlFor="shipping_first_name"> First Name </label>
-                                </div>
-                              </div>
-                              <div className="col-md-6">
-                                <div className="form-floating my-3">
-                                  <input type="text" className="form-control" id="shipping_last_name" placeholder=" " name="shippingAddress.last_name" value={formData.shippingAddress.last_name} onChange={handleChange} required />
-                                  <label htmlFor="shipping_last_name"> Last Name </label>
-                                </div>
-                              </div>
-                              {/* Shipping: Area + Building side by side */}
-                              <div className="col-md-6">
-                                <div className="form-floating my-3">
-                                  <input type="text" className="form-control" id="shipping_area" placeholder=" " name="shippingAddress.area" value={formData.shippingAddress.area} onChange={handleChange} maxLength={15} required />
-                                  <label htmlFor="shipping_area"> Area / Mantaqa * </label>
-                                </div>
-                              </div>
-                              <div className="col-md-6">
-                                <div className="form-floating my-3">
-                                  <input type="text" className="form-control" id="shipping_building" placeholder=" " name="shippingAddress.building" value={ formData.shippingAddress.building } onChange={handleChange} required />
-                                  <label htmlFor="shipping_building"> Building / Villa / Apartment </label>
-                                </div>
-                              </div>
-                              {/* Emirates half + Mobile half */}
-                              <div className="col-md-6">
-                                <div className="search-field my-3">
-                                  <label htmlFor="shipping_emirates" className="form-label" > Emirates* </label>
-                                  <select id="shipping_emirates" className="form-control" name="shippingAddress.emirates" value={ formData.shippingAddress.emirates } onChange={handleChange} required >
-                                    <option value=""> Select Emirate... </option>
-                                    {countries.map((em, i) => ( <option key={i} value={em}> {em} </option> ))}
-                                  </select>
-                                </div>
-                              </div>
-                              <div className="col-md-6">
-                                <div className="form-floating my-3">
-                                  <input type="tel" className="form-control" id="shipping_mobile" placeholder=" " name="shippingAddress.mobile" value={formData.shippingAddress.mobile} onChange={handleChange} required />
-                                  <label htmlFor="shipping_mobile"> Mobile Number* </label>
-                                </div>
-                              </div>
-                              {/* Email full width */}
-                              <div className="col-md-12">
-                                <div className="form-floating my-3">
-                                  <input type="email" className="form-control" id="shipping_email" placeholder=" " name="shippingAddress.email" value={formData.shippingAddress.email} onChange={handleChange} required />
-                                  <label htmlFor="shipping_email"> Email Address * </label>
-                                </div>
-                              </div>
-                              {isLoggedIn && (
-                                <div className="col-md-12">
-                                  {OTPError ? ( <div style={{ color: "red" }}> {OTPError} </div>) : ( <div style={{ color: "green" }}> {OTPSuccess} </div> )}
-                                  {isOTPButton ? ( <button className="btn btn-primary w-100 text-uppercase" type="button" disabled={isSendOTPLoading} onClick={sendOTP} > {isSendOTPLoading ? "Loading..." : "Send OTP"} </button> ) : (
-                                    <>
-                                      {!isOTPVerified && (
-                                        <>
-                                          <div className="form-floating my-3">
-                                            <input type="number" className="form-control" id="shipping_otp" placeholder=" "  name="otp" value={formData.otp} onChange={handleChange} />
-                                            <label htmlFor="shipping_otp"> OTP (Eg. 1234)* </label>
-                                          </div>
-                                          <button className="btn btn-primary w-100 text-uppercase" type="button" disabled={isSendOTPLoading} onClick={verifyOTP} >
-                                            {isSendOTPLoading ? "Loading..." : "Verify OTP"}
-                                          </button>
-                                        </>
-                                      )}
-                                    </>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
+    return (
+      <div
+        ref={deliveryOtpVaultRef}
+        className={`${styles.otpVault} ${!isCodVariant ? styles.otpVaultStandalone : ""}`}
+      >
+        <p className={styles.otpVaultTitle}>
+          {isRtl ? "تأكيد رقم الهاتف" : "Verify mobile number"}
+        </p>
+        <p className={styles.otpVaultSub}>
+          {deliveryOtpStep === "phone"
+            ? isCodVariant
+              ? isRtl
+                ? "سنرسل رمز تحقق عبر واتساب لتأكيد رقم التوصيل للدفع عند الاستلام."
+                : "We will send a verification code on WhatsApp to confirm the delivery number for cash on delivery."
+              : isRtl
+              ? "سنرسل رمز تحقق عبر واتساب لتأكيد رقم هاتف المستلم."
+              : "We will send a verification code on WhatsApp to confirm the recipient's mobile number."
+            : isRtl
+            ? `أدخل رمز التحقق المرسل إلى +971 ${deliveryMobileRaw.replace(/^0/, "")}`
+            : `Enter the verification code sent to +971 ${deliveryMobileRaw.replace(/^0/, "")}`}
+        </p>
 
-              {createAccount && (
-                  <div className="col-md-12">
-                    <div className="form-floating my-3">
-                      <input type="password" className="form-control" id="password" placeholder=" " name="password" value={formData.password} onChange={handleChange} required />
-                      <label htmlFor="checkout_email">Password *</label>
+        {deliveryOtpStep === "phone" ? (
+          <div className={styles.otpPhoneRow}>
+            <div className={styles.phoneInputWrap} style={{ flex: 1 }}>
+              <span className={styles.phonePrefix}>+971</span>
+              <input
+                ref={deliveryOtpInputRef}
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                className={styles.phoneBareInput}
+                placeholder="5XXXXXXXX / 05XXXXXXXX"
+                value={deliveryMobileRaw}
+                onChange={handleDeliveryMobileInlineChange}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleSendDeliveryOtp(e, "whatsapp", false);
+                  }
+                }}
+              />
+            </div>
+            <button
+              type="button"
+              className={styles.otpPrimaryBtn}
+              disabled={deliveryOtpLoading}
+              onClick={(e) => handleSendDeliveryOtp(e, "whatsapp", false)}
+            >
+              {deliveryOtpLoading
+                ? isRtl
+                  ? "جاري الإرسال..."
+                  : "Sending..."
+                : isRtl
+                ? "إرسال الرمز"
+                : "Send code"}
+            </button>
+          </div>
+        ) : (
+          <div className={styles.otpCodeEntryWrap}>
+            <div className={styles.otpCodeInputRow}>
+              <input
+                ref={deliveryOtpInputRef}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="one-time-code"
+                maxLength={6}
+                className={styles.otpCodeInput}
+                placeholder={isRtl ? "رمز التحقق" : "Verification code"}
+                value={deliveryOtpCode}
+                onChange={(e) => {
+                  setDeliveryOtpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setDeliveryOtpError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    handleVerifyDeliveryOtp(e);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={styles.otpPrimaryBtn}
+                disabled={deliveryOtpLoading}
+                onClick={handleVerifyDeliveryOtp}
+              >
+                {deliveryOtpLoading
+                  ? isRtl
+                    ? "جاري التحقق..."
+                    : "Verifying..."
+                  : isRtl
+                  ? "تأكيد"
+                  : "Verify"}
+              </button>
+            </div>
+
+            <div className={styles.otpChannelNotice}>
+              <span>{getOtpSentChannelLabel(deliveryOtpChannel, locale)}</span>
+
+              <div className={styles.otpMetaFooter}>
+                <button
+                  type="button"
+                  className={styles.otpLinkBtn}
+                  disabled={deliveryOtpLoading}
+                  onClick={() => {
+                    setDeliveryOtpStep("phone");
+                    setDeliveryOtpError(null);
+                    setDeliveryResendSeconds(0);
+                  }}
+                >
+                  {isRtl ? "تعديل الرقم" : "Edit number"}
+                </button>
+
+                {deliveryResendSeconds > 0 ? (
+                  <span>
+                    {isRtl
+                      ? `إعادة الإرسال بعد ${deliveryResendSeconds} ث`
+                      : `Resend available in ${deliveryResendSeconds}s`}
+                  </span>
+                ) : (
+                  <div className={styles.otpFallbackRow}>
+                    <span>{isRtl ? "لم يصلك الرمز؟" : "Didn't receive it?"}</span>
+                    <div className={styles.otpFallbackActions}>
+                      {deliveryOtpChannel !== "whatsapp" && (
+                        <button
+                          type="button"
+                          className={styles.otpLinkBtn}
+                          disabled={deliveryOtpLoading}
+                          onClick={(e) => handleSendDeliveryOtp(e, "whatsapp", true)}
+                        >
+                          {isRtl ? "إرسال عبر واتساب" : "Send on WhatsApp"}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className={styles.otpLinkBtn}
+                        disabled={deliveryOtpLoading}
+                        onClick={(e) => handleSendDeliveryOtp(e, "sms", true)}
+                      >
+                        {isRtl ? "إرسال عبر SMS" : "Send via SMS"}
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.otpLinkBtn}
+                        disabled={deliveryOtpLoading}
+                        onClick={(e) => handleSendDeliveryOtp(e, "both", true)}
+                      >
+                        {isRtl ? "إرسال عبر كليهما" : "Send on both"}
+                      </button>
                     </div>
                   </div>
                 )}
               </div>
+            </div>
+          </div>
+        )}
 
-              <div className="checkout__totals-wrapper">
-                <div className="sticky-content">
+        {(deliveryOtpError || fieldErrors.delivery_otp) && (
+          <div className={styles.otpAlertError}>
+            {deliveryOtpError || fieldErrors.delivery_otp}
+          </div>
+        )}
+        {!deliveryOtpError && deliveryOtpSuccess && (
+          <div className={styles.otpAlertSuccess}>{deliveryOtpSuccess}</div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className={styles.checkoutRoot} dir={isRtl ? "rtl" : "ltr"}>
+      {cartProducts.length ? (
+        <>
+          <div className={styles.promoBannerWrap}>
+            <BogoProgress hiddenUnlockedCampaigns={overlappingBogoCampaigns} />
+          </div>
+          <BogoFeature onOverlappingCampaignsChange={setOverlappingBogoCampaigns} />
+
+          <form onSubmit={handleFormSubmit} noValidate>
+            <div className={styles.layoutGrid}>
+              {/* 70% Desktop Main Column */}
+              <div className={styles.mainCol}>
+                {/* ── Section 1: Contact & Delivery (Curated Guest vs Logged-In Flows) ── */}
+                <section
+                  ref={deliverySectionRef}
+                  className={`${styles.sectionCard} ${styles.deliveryBlock}`}
+                >
+                  <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>
+                      {isLoggedIn
+                        ? isRtl
+                          ? "عنوان التوصيل"
+                          : "Delivery address"
+                        : isRtl
+                        ? "معلومات التواصل والتوصيل"
+                        : "Contact & delivery"}
+                    </h2>
+
+                    {!isLoggedIn && (
+                      <button
+                        type="button"
+                        onClick={() => openModalUserlogin("login")}
+                        className={styles.headerLink}
+                      >
+                        {isRtl ? "لديك حساب؟ تسجيل الدخول" : "Already have an account? Sign in"}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* FLOW B: LOGGED-IN USER */}
+                  {isLoggedIn && (
+                    <div>
+                      {addressUpdateSuccess && (
+                        <div className={styles.otpAlertSuccess} style={{ marginBottom: "0.75rem" }}>
+                          {addressUpdateSuccess}
+                        </div>
+                      )}
+                      {addressSaveError && !isAddingNewAddress && !isEditingAddress && (
+                        <div className={styles.otpAlertError} style={{ marginBottom: "0.75rem" }}>
+                          {addressSaveError}
+                        </div>
+                      )}
+
+                      {Object.entries(fieldErrors)
+                        .filter(
+                          ([k, v]) =>
+                            [
+                              "first_name",
+                              "area",
+                              "building",
+                              "emirates",
+                              "email",
+                              "mobile",
+                            ].includes(k) && Boolean(v)
+                        )
+                        .map(([k, msg]) => (
+                          <div
+                            key={k}
+                            className={styles.otpAlertError}
+                            style={{ marginBottom: "0.5rem" }}
+                          >
+                            {msg}
+                          </div>
+                        ))}
+
+                      {savedAddresses.length > 0 ? (
+                        <div className={styles.addressGrid} role="radiogroup">
+                          {savedAddresses.map((addr, idx) => {
+                            const isSelected = selectedAddressId === addr.id;
+                            return (
+                              <div
+                                key={addr.id}
+                                role="radio"
+                                aria-checked={isSelected}
+                                tabIndex={0}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter" || e.key === " ") {
+                                    e.preventDefault();
+                                    selectSavedAddress(addr);
+                                  }
+                                }}
+                                className={`${styles.addressCard} ${
+                                  isSelected ? styles.addressCardSelected : ""
+                                }`}
+                                onClick={() => {
+                                  selectSavedAddress(addr);
+                                  setIsEditingAddress(false);
+                                  setAddressSaveError(null);
+                                }}
+                              >
+                                <div className={styles.addressCardTop}>
+                                  <div className={styles.addressCardRadioRow}>
+                                    <TickIndicator selected={isSelected} />
+                                    <span className={styles.addressTypeBadge}>
+                                      {idx === 0
+                                        ? isRtl
+                                          ? "المنزل"
+                                          : "Home"
+                                        : isRtl
+                                        ? "آخر"
+                                        : "Other"}
+                                    </span>
+                                    {addr.isDefault && (
+                                      <span className={styles.primaryTag}>
+                                        ({isRtl ? "الافتراضي" : "Default"})
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {isSelected && (
+                                    <button
+                                      type="button"
+                                      className={styles.editAddrBtn}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setEditingAddressId(addr.id);
+                                        setIsEditingAddress(true);
+                                        setAddressSaveError(null);
+                                        setNewAddressForm({
+                                          area: addr.area || "",
+                                          building: addr.building || "",
+                                          emirates: addr.emirates || "",
+                                        });
+                                      }}
+                                    >
+                                      {isRtl ? "تعديل" : "Edit"}
+                                    </button>
+                                  )}
+                                </div>
+
+                                <p className={styles.addressCardName}>
+                                  {addr.name || "-"}
+                                  {addr.mobile && (
+                                    <span className={styles.addressCardMeta}>{addr.mobile}</span>
+                                  )}
+                                </p>
+                                <p className={styles.addressCardStreet}>
+                                  {addr.building || "-"}, {addr.area || "-"}
+                                  {addr.emirates ? `, ${addr.emirates}` : ""}, UAE
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className={styles.formGrid}>
+                          <div className={styles.fieldGroup}>
+                            <label htmlFor="li_area" className={styles.fieldLabel}>
+                              <span>
+                                {isRtl ? "المنطقة" : "Area / Mantaqa"}
+                                <span className={styles.requiredStar}>*</span>
+                              </span>
+                            </label>
+                            <input
+                              id="li_area"
+                              type="text"
+                              name="billingAddress.area"
+                              maxLength={15}
+                              className={`${styles.inputControl} ${
+                                fieldErrors.area ? styles.inputError : ""
+                              }`}
+                              placeholder={isRtl ? "جميرا" : "Jumeirah"}
+                              value={formData.billingAddress.area}
+                              onChange={handleChange}
+                            />
+                          </div>
+
+                          <div className={styles.fieldGroup}>
+                            <label htmlFor="li_building" className={styles.fieldLabel}>
+                              <span>
+                                {isRtl ? "المبنى / الفيلا / الشقة" : "Building / Villa / Apt"}
+                                <span className={styles.requiredStar}>*</span>
+                              </span>
+                            </label>
+                            <input
+                              id="li_building"
+                              type="text"
+                              name="billingAddress.building"
+                              className={`${styles.inputControl} ${
+                                fieldErrors.building ? styles.inputError : ""
+                              }`}
+                              placeholder={isRtl ? "اسم المبنى ورقم الشقة" : "Building and unit"}
+                              value={formData.billingAddress.building}
+                              onChange={handleChange}
+                            />
+                          </div>
+
+                          <div className={styles.fieldGroup}>
+                            <label htmlFor="li_emirates" className={styles.fieldLabel}>
+                              <span>
+                                {isRtl ? "الإمارة" : "Emirate"}
+                                <span className={styles.requiredStar}>*</span>
+                              </span>
+                            </label>
+                            <div className={styles.selectWrap}>
+                              <select
+                                id="li_emirates"
+                                name="billingAddress.emirates"
+                                className={`${styles.selectControl} ${
+                                  fieldErrors.emirates ? styles.inputError : ""
+                                }`}
+                                value={formData.billingAddress.emirates}
+                                onChange={handleChange}
+                              >
+                                <option value="">
+                                  {isRtl ? "اختر الإمارة" : "Select emirate"}
+                                </option>
+                                {EMIRATES_LIST.map((em) => (
+                                  <option key={em} value={em}>
+                                    {em}
+                                  </option>
+                                ))}
+                              </select>
+                              <span className={styles.selectChevron}>
+                                <ChevronDownIcon />
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className={styles.fieldGroup}>
+                            <label htmlFor="li_mobile" className={styles.fieldLabel}>
+                              <span>
+                                {isRtl ? "رقم الهاتف" : "Mobile number"}
+                                <span className={styles.requiredStar}>*</span>
+                              </span>
+                            </label>
+                            <div className={styles.phoneInputWrap}>
+                              <span className={styles.phonePrefix}>+971</span>
+                              <input
+                                id="li_mobile"
+                                type="tel"
+                                inputMode="numeric"
+                                name="billingAddress.mobile"
+                                className={styles.phoneBareInput}
+                                placeholder="5XXXXXXXX / 05XXXXXXXX"
+                                value={formData.billingAddress.mobile}
+                                onChange={handleChange}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className={styles.addressActionsBar}>
+                        {savedAddresses.length < 2 && (
+                          <button
+                            type="button"
+                            className={styles.textActionBtn}
+                            onClick={() => {
+                              setIsAddingNewAddress(true);
+                              setIsEditingAddress(false);
+                              setAddressSaveError(null);
+                              setNewAddressForm({ area: "", building: "", emirates: "" });
+                            }}
+                          >
+                            {isRtl ? "+ إضافة عنوان جديد" : "+ Add address"}
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAddressSaveError(null);
+                            setManageDeleteTargetId(null);
+                            setShowManageAddressesModal(true);
+                          }}
+                          className={`${styles.textActionBtn} ${styles.textActionSecondary}`}
+                        >
+                          {isRtl ? "إدارة العناوين" : "Manage addresses"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* FLOW A: GUEST USER — Step 1A Contact & Mobile OTP First -> Step 1B Address */}
+                  {!isLoggedIn && (
+                    <div>
+                      <div className={styles.formGrid}>
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="checkout_first_name" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "الاسم الأول" : "First name"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="checkout_first_name"
+                            type="text"
+                            autoComplete="given-name"
+                            name="billingAddress.first_name"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.first_name ? styles.inputError : ""
+                            }`}
+                            value={formData.billingAddress.first_name}
+                            onChange={handleChange}
+                            required
+                          />
+                          {fieldErrors.first_name && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.first_name}</p>
+                          )}
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="checkout_last_name" className={styles.fieldLabel}>
+                            <span>{isRtl ? "اسم العائلة" : "Last name"}</span>
+                          </label>
+                          <input
+                            id="checkout_last_name"
+                            type="text"
+                            autoComplete="family-name"
+                            name="billingAddress.last_name"
+                            className={styles.inputControl}
+                            value={formData.billingAddress.last_name}
+                            onChange={handleChange}
+                          />
+                        </div>
+
+                        <div className={`${styles.fieldGroup} ${styles.fieldFull}`}>
+                          <label htmlFor="checkout_email" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "البريد الإلكتروني" : "Email"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="checkout_email"
+                            type="email"
+                            inputMode="email"
+                            autoComplete="email"
+                            name="billingAddress.email"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.email ? styles.inputError : ""
+                            }`}
+                            placeholder="name@example.com"
+                            value={formData.billingAddress.email}
+                            onChange={handleChange}
+                            required
+                          />
+                          {fieldErrors.email && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.email}</p>
+                          )}
+                        </div>
+
+                        {/* Upfront Mobile + OTP Verification (mints storeOrder JWT & unlocks Promo Codes) */}
+                        <div className={`${styles.fieldGroup} ${styles.fieldFull}`}>
+                          <label htmlFor="checkout_billing_mobile" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "رقم الهاتف المتحرك" : "Mobile number"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                            {isGuestBillingVerified && (
+                              <span className={styles.verifiedInlineNote}>
+                                <svg
+                                  width="13"
+                                  height="13"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.8"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                >
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                                <span>{isRtl ? "تم التحقق" : "Verified"}</span>
+                              </span>
+                            )}
+                          </label>
+
+                          <div className={styles.inlinePhoneVerifyRow}>
+                            <div
+                              className={`${styles.phoneInputWrap} ${
+                                fieldErrors.mobile ? styles.inputError : ""
+                              }`}
+                              style={{ flex: 1 }}
+                            >
+                              <span className={styles.phonePrefix}>+971</span>
+                              <input
+                                ref={guestMobileInputRef}
+                                id="checkout_billing_mobile"
+                                type="tel"
+                                inputMode="numeric"
+                                autoComplete="tel-national"
+                                name="billingAddress.mobile"
+                                className={styles.phoneBareInput}
+                                placeholder="5XXXXXXXX / 05XXXXXXXX"
+                                value={formData.billingAddress.mobile}
+                                onChange={handleChange}
+                                onKeyDown={(e) => {
+                                  if (
+                                    e.key === "Enter" &&
+                                    !isGuestBillingVerified &&
+                                    guestOtpStep === "phone"
+                                  ) {
+                                    e.preventDefault();
+                                    handleSendGuestOtp(e, "whatsapp", false);
+                                  }
+                                }}
+                                required
+                              />
+                            </div>
+
+                            {!isGuestBillingVerified && guestOtpStep === "phone" && (
+                              <button
+                                type="button"
+                                className={styles.otpPrimaryBtn}
+                                disabled={guestOtpLoading}
+                                onClick={(e) => handleSendGuestOtp(e, "whatsapp", false)}
+                              >
+                                {guestOtpLoading
+                                  ? isRtl
+                                    ? "جاري الإرسال..."
+                                    : "Sending..."
+                                  : isRtl
+                                  ? "إرسال رمز التحقق"
+                                  : "Verify number"}
+                              </button>
+                            )}
+                          </div>
+
+                          {fieldErrors.mobile && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.mobile}</p>
+                          )}
+
+                          {!isGuestBillingVerified && guestOtpStep === "code" && (
+                            <div className={`${styles.otpVault} ${styles.otpVaultStandalone}`}>
+                              <p className={styles.otpVaultSub}>
+                                {isRtl
+                                  ? `أدخل رمز التحقق المرسل إلى +971 ${billingMobileRaw.replace(/^0/, "")}`
+                                  : `Enter the verification code sent to +971 ${billingMobileRaw.replace(
+                                      /^0/,
+                                      ""
+                                    )}`}
+                              </p>
+                              <div className={styles.otpCodeEntryWrap}>
+                                <div className={styles.otpCodeInputRow}>
+                                  <input
+                                    ref={guestOtpInputRef}
+                                    type="text"
+                                    inputMode="numeric"
+                                    pattern="[0-9]*"
+                                    autoComplete="one-time-code"
+                                    maxLength={6}
+                                    className={styles.otpCodeInput}
+                                    placeholder={isRtl ? "رمز التحقق" : "Verification code"}
+                                    value={guestOtpCode}
+                                    onChange={(e) => {
+                                      setGuestOtpCode(
+                                        e.target.value.replace(/\D/g, "").slice(0, 6)
+                                      );
+                                      setGuestOtpError(null);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        handleVerifyGuestOtp(e);
+                                      }
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    className={styles.otpPrimaryBtn}
+                                    disabled={guestOtpLoading}
+                                    onClick={handleVerifyGuestOtp}
+                                  >
+                                    {guestOtpLoading
+                                      ? isRtl
+                                        ? "جاري التحقق..."
+                                        : "Verifying..."
+                                      : isRtl
+                                      ? "تأكيد"
+                                      : "Verify"}
+                                  </button>
+                                </div>
+
+                                <div className={styles.otpChannelNotice}>
+                                  <span>{getOtpSentChannelLabel(guestOtpChannel, locale)}</span>
+
+                                  <div className={styles.otpMetaFooter}>
+                                    {guestResendSeconds > 0 ? (
+                                      <span>
+                                        {isRtl
+                                          ? `إعادة الإرسال بعد ${guestResendSeconds} ث`
+                                          : `Resend available in ${guestResendSeconds}s`}
+                                      </span>
+                                    ) : (
+                                      <div className={styles.otpFallbackRow}>
+                                        <span>
+                                          {isRtl ? "لم يصلك الرمز؟" : "Didn't receive it?"}
+                                        </span>
+                                        <div className={styles.otpFallbackActions}>
+                                          {guestOtpChannel !== "whatsapp" && (
+                                            <button
+                                              type="button"
+                                              className={styles.otpLinkBtn}
+                                              disabled={guestOtpLoading}
+                                              onClick={(e) =>
+                                                handleSendGuestOtp(e, "whatsapp", true)
+                                              }
+                                            >
+                                              {isRtl ? "إرسال عبر واتساب" : "Send on WhatsApp"}
+                                            </button>
+                                          )}
+                                          <button
+                                            type="button"
+                                            className={styles.otpLinkBtn}
+                                            disabled={guestOtpLoading}
+                                            onClick={(e) =>
+                                              handleSendGuestOtp(e, "sms", true)
+                                            }
+                                          >
+                                            {isRtl ? "إرسال عبر SMS" : "Send via SMS"}
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={styles.otpLinkBtn}
+                                            disabled={guestOtpLoading}
+                                            onClick={(e) =>
+                                              handleSendGuestOtp(e, "both", true)
+                                            }
+                                          >
+                                            {isRtl ? "إرسال عبر كليهما" : "Send on both"}
+                                          </button>
+                                        </div>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {(guestOtpError || fieldErrors.guest_otp) && (
+                            <div className={styles.otpAlertError}>
+                              {guestOtpError || fieldErrors.guest_otp}
+                            </div>
+                          )}
+                          {!guestOtpError && guestOtpSuccess && !isGuestBillingVerified && (
+                            <div className={styles.otpAlertSuccess}>{guestOtpSuccess}</div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Step 1B: Guest Delivery Address */}
+                      <h3 className={styles.sectionSubheading}>
+                        {isRtl ? "عنوان التوصيل" : "Delivery address"}
+                      </h3>
+                      <div className={styles.formGrid}>
+                        <div className={styles.fieldGroup}>
+                          <label className={styles.fieldLabel}>
+                            <span>{isRtl ? "الدولة" : "Country"}</span>
+                          </label>
+                          <div className={styles.readonlyField}>
+                            {isRtl ? "الإمارات العربية المتحدة" : "United Arab Emirates"}
+                          </div>
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="billing_emirates" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "الإمارة" : "Emirate"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <div className={styles.selectWrap}>
+                            <select
+                              id="billing_emirates"
+                              name="billingAddress.emirates"
+                              className={`${styles.selectControl} ${
+                                fieldErrors.emirates ? styles.inputError : ""
+                              }`}
+                              value={formData.billingAddress.emirates}
+                              onChange={handleChange}
+                              required
+                            >
+                              <option value="">{isRtl ? "اختر الإمارة" : "Select emirate"}</option>
+                              {EMIRATES_LIST.map((em) => (
+                                <option key={em} value={em}>
+                                  {em}
+                                </option>
+                              ))}
+                            </select>
+                            <span className={styles.selectChevron}>
+                              <ChevronDownIcon />
+                            </span>
+                          </div>
+                          {fieldErrors.emirates && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.emirates}</p>
+                          )}
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="checkout_street_address" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "المنطقة" : "Area / Mantaqa"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                            <span className={styles.charCounter}>
+                              {formData.billingAddress.area.length}/15
+                            </span>
+                          </label>
+                          <input
+                            id="checkout_street_address"
+                            type="text"
+                            autoComplete="address-level2"
+                            name="billingAddress.area"
+                            maxLength={15}
+                            className={`${styles.inputControl} ${
+                              fieldErrors.area ? styles.inputError : ""
+                            }`}
+                            placeholder={isRtl ? "البرشاء" : "Al Barsha"}
+                            value={formData.billingAddress.area}
+                            onChange={handleChange}
+                            required
+                          />
+                          {fieldErrors.area && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.area}</p>
+                          )}
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="checkout_street_address_2" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "المبنى / الفيلا / الشقة" : "Building / Villa / Apartment"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="checkout_street_address_2"
+                            type="text"
+                            autoComplete="street-address"
+                            name="billingAddress.building"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.building ? styles.inputError : ""
+                            }`}
+                            placeholder={isRtl ? "اسم المبنى ورقم الشقة" : "Building and unit"}
+                            value={formData.billingAddress.building}
+                            onChange={handleChange}
+                            required
+                          />
+                          {fieldErrors.building && (
+                            <p className={styles.fieldErrorMsg}>{fieldErrors.building}</p>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className={styles.toggleRow}>
+                    {!isLoggedIn && (
+                      <label className={styles.checkLabel} htmlFor="create_account">
+                        <input
+                          id="create_account"
+                          type="checkbox"
+                          className={styles.checkInput}
+                          checked={createAccount}
+                          onChange={() => setCreateAccount((prev) => !prev)}
+                        />
+                        <span>{isRtl ? "إنشاء حساب" : "Create an account"}</span>
+                      </label>
+                    )}
+
+                    <label className={styles.checkLabel} htmlFor="ship_different_address">
+                      <input
+                        id="ship_different_address"
+                        type="checkbox"
+                        className={styles.checkInput}
+                        checked={formData.shippingAdd}
+                        onChange={handleCheckboxChange}
+                      />
+                      <span>
+                        {isRtl ? "الشحن إلى عنوان مختلف" : "Ship to a different address"}
+                      </span>
+                    </label>
+                  </div>
+
+                  {createAccount && !isLoggedIn && (
+                    <div className={styles.subAccordion}>
+                      <div className={styles.fieldGroup}>
+                        <label htmlFor="account_password" className={styles.fieldLabel}>
+                          <span>
+                            {isRtl ? "كلمة المرور" : "Password"}
+                            <span className={styles.requiredStar}>*</span>
+                          </span>
+                        </label>
+                        <input
+                          id="account_password"
+                          type="password"
+                          autoComplete="new-password"
+                          name="password"
+                          className={`${styles.inputControl} ${
+                            fieldErrors.password ? styles.inputError : ""
+                          }`}
+                          value={formData.password}
+                          onChange={handleChange}
+                          required
+                        />
+                        {fieldErrors.password && (
+                          <p className={styles.fieldErrorMsg}>{fieldErrors.password}</p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {formData.shippingAdd && (
+                    <div className={styles.subAccordion}>
+                      <h3 className={styles.subAccordionTitle}>
+                        {isRtl ? "عنوان المستلم" : "Recipient shipping address"}
+                      </h3>
+                      <div className={styles.formGrid}>
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_first_name" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "الاسم الأول" : "First name"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="shipping_first_name"
+                            type="text"
+                            name="shippingAddress.first_name"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.shipping_first_name ? styles.inputError : ""
+                            }`}
+                            value={formData.shippingAddress.first_name}
+                            onChange={handleChange}
+                            required
+                          />
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_last_name" className={styles.fieldLabel}>
+                            <span>{isRtl ? "اسم العائلة" : "Last name"}</span>
+                          </label>
+                          <input
+                            id="shipping_last_name"
+                            type="text"
+                            name="shippingAddress.last_name"
+                            className={styles.inputControl}
+                            value={formData.shippingAddress.last_name}
+                            onChange={handleChange}
+                          />
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_area" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "المنطقة" : "Area / Mantaqa"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="shipping_area"
+                            type="text"
+                            name="shippingAddress.area"
+                            maxLength={15}
+                            className={`${styles.inputControl} ${
+                              fieldErrors.shipping_area ? styles.inputError : ""
+                            }`}
+                            value={formData.shippingAddress.area}
+                            onChange={handleChange}
+                            required
+                          />
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_building" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "المبنى / الفيلا / الشقة" : "Building / Villa / Apartment"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="shipping_building"
+                            type="text"
+                            name="shippingAddress.building"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.shipping_building ? styles.inputError : ""
+                            }`}
+                            value={formData.shippingAddress.building}
+                            onChange={handleChange}
+                            required
+                          />
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_emirates" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "الإمارة" : "Emirate"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <div className={styles.selectWrap}>
+                            <select
+                              id="shipping_emirates"
+                              name="shippingAddress.emirates"
+                              className={`${styles.selectControl} ${
+                                fieldErrors.shipping_emirates ? styles.inputError : ""
+                              }`}
+                              value={formData.shippingAddress.emirates}
+                              onChange={handleChange}
+                              required
+                            >
+                              <option value="">{isRtl ? "اختر الإمارة" : "Select emirate"}</option>
+                              {EMIRATES_LIST.map((em) => (
+                                <option key={em} value={em}>
+                                  {em}
+                                </option>
+                              ))}
+                            </select>
+                            <span className={styles.selectChevron}>
+                              <ChevronDownIcon />
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className={styles.fieldGroup}>
+                          <label htmlFor="shipping_mobile" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "رقم هاتف المستلم" : "Recipient mobile"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <div
+                            className={`${styles.phoneInputWrap} ${
+                              fieldErrors.shipping_mobile ? styles.inputError : ""
+                            }`}
+                          >
+                            <span className={styles.phonePrefix}>+971</span>
+                            <input
+                              id="shipping_mobile"
+                              type="tel"
+                              inputMode="numeric"
+                              name="shippingAddress.mobile"
+                              className={styles.phoneBareInput}
+                              placeholder="5XXXXXXXX / 05XXXXXXXX"
+                              value={formData.shippingAddress.mobile}
+                              onChange={handleChange}
+                              required
+                            />
+                          </div>
+                        </div>
+
+                        <div className={`${styles.fieldGroup} ${styles.fieldFull}`}>
+                          <label htmlFor="shipping_email" className={styles.fieldLabel}>
+                            <span>
+                              {isRtl ? "البريد الإلكتروني للمستلم" : "Recipient email"}
+                              <span className={styles.requiredStar}>*</span>
+                            </span>
+                          </label>
+                          <input
+                            id="shipping_email"
+                            type="email"
+                            name="shippingAddress.email"
+                            className={`${styles.inputControl} ${
+                              fieldErrors.shipping_email ? styles.inputError : ""
+                            }`}
+                            value={formData.shippingAddress.email}
+                            onChange={handleChange}
+                            required
+                          />
+                        </div>
+
+                        {selectedOption !== "cod" && (
+                          <div className={styles.fieldFull}>
+                            {renderDeliveryOtpVault("standalone")}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                {/* ── Section 2: Complete Your Order Upsell ── */}
+                <div className={styles.upsellBlock}>
+                  <CompleteOrderSlider />
+                </div>
+
+                {/* ── Section 3: Payment Method (Starts Unselected · Tick-Mark ✓ UI) ── */}
+                <section
+                  ref={paymentSectionRef}
+                  className={`${styles.sectionCard} ${styles.paymentBlock} ${
+                    fieldErrors.payment_method ? styles.sectionCardError : ""
+                  }`}
+                >
+                  <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>{isRtl ? "طريقة الدفع" : "Payment"}</h2>
+                    {!selectedOption && (
+                      <p className={styles.paymentPromptHint}>
+                        {isRtl ? "يرجى اختيار طريقة الدفع" : "Choose a payment option"}
+                      </p>
+                    )}
+                  </div>
+
+                  {fieldErrors.payment_method && (
+                    <div className={styles.otpAlertError} style={{ marginBottom: "0.75rem" }}>
+                      {fieldErrors.payment_method}
+                    </div>
+                  )}
+
+                  <div className={styles.paymentList}>
+                    {/* Credit / Debit Card / Apple Pay */}
+                    <div
+                      className={`${styles.paymentCard} ${
+                        selectedOption === "paytabs" ? styles.paymentCardActive : ""
+                      }`}
+                    >
+                      <label
+                        className={styles.paymentHeaderLabel}
+                        htmlFor="checkout_payment_method_paytabs"
+                      >
+                        <input
+                          className={styles.srOnlyRadio}
+                          type="radio"
+                          name="checkout_payment_method"
+                          id="checkout_payment_method_paytabs"
+                          value="paytabs"
+                          checked={selectedOption === "paytabs"}
+                          onChange={handleRadioChange}
+                        />
+                        <div className={styles.paymentHeaderLeft}>
+                          <TickIndicator selected={selectedOption === "paytabs"} />
+                          <div className={styles.paymentInfo}>
+                            <span className={styles.paymentTitle}>
+                              {isRtl
+                                ? "بطاقة ائتمان أو خصم مباشر"
+                                : "Credit or debit card"}
+                            </span>
+                            <div className={styles.paymentLogos}>
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="56"
+                                height="16"
+                                viewBox="0 0 77 16"
+                                aria-label="Visa and Mastercard"
+                              >
+                                <g transform="translate(-523 -415)">
+                                  <rect
+                                    style={{ fill: "#fff", opacity: 0 }}
+                                    width="77"
+                                    height="16"
+                                    transform="translate(523 415)"
+                                  />
+                                  <path
+                                    style={{ fill: "#2a2a6c" }}
+                                    d="M70.75,432.369l-5.76,13.746H61.23L58.4,435.145a1.522,1.522,0,0,0-.847-1.21,15.018,15.018,0,0,0-3.509-1.167l.087-.4h6.049a1.657,1.657,0,0,1,1.64,1.4l1.5,7.955,3.7-9.357H70.75m14.727,9.256c.017-3.625-5.017-3.823-4.98-5.446.009-.494.479-1.019,1.507-1.151a6.719,6.719,0,0,1,3.507.612l.624-2.912a9.55,9.55,0,0,0-3.325-.609c-3.515,0-5.989,1.869-6.009,4.543-.023,1.978,1.765,3.082,3.113,3.741,1.385.674,1.847,1.1,1.842,1.708-.008.923-1.1,1.325-2.126,1.344a7.433,7.433,0,0,1-3.654-.869l-.644,3.014a10.87,10.87,0,0,0,3.956.731c3.735,0,6.178-1.849,6.19-4.707m9.28,4.49h3.29l-2.87-13.746H92.14a1.624,1.624,0,0,0-1.514,1.007l-5.332,12.739h3.732l.741-2.053H94.33Zm-3.967-4.87,1.872-5.161,1.077,5.161Zm-14.959-8.875L72.89,446.114H69.334l2.942-13.746Z"
+                                    transform="translate(470.495 -16.119)"
+                                  />
+                                  <g transform="translate(1.466 -18.353)">
+                                    <rect
+                                      style={{ fill: "#ff5f00" }}
+                                      width="6.84"
+                                      height="11.172"
+                                      transform="translate(581.019 435.873)"
+                                    />
+                                    <path
+                                      style={{ fill: "#eb001b" }}
+                                      d="M16.226,14.558A7.093,7.093,0,0,1,18.94,8.973a7.1,7.1,0,1,0,0,11.172,7.093,7.093,0,0,1-2.714-5.587Z"
+                                      transform="translate(565.497 426.902)"
+                                    />
+                                    <path
+                                      style={{ fill: "#f79e1b" }}
+                                      d="M77.186,14.547a7.1,7.1,0,0,1-11.5,5.585,7.1,7.1,0,0,0,0-11.172,7.1,7.1,0,0,1,11.5,5.585Z"
+                                      transform="translate(518.747 426.913)"
+                                    />
+                                  </g>
+                                </g>
+                              </svg>
+                              <Image
+                                src="/assets/images/paytabs-svg/UnionPay_logo.png"
+                                alt="Union Pay"
+                                width={42}
+                                height={16}
+                              />
+                              <Image
+                                src="/assets/images/paytabs-svg/Apple_Pay_logo.png"
+                                alt="Apple Pay"
+                                width={42}
+                                height={16}
+                              />
+                              <Image
+                                src="/assets/images/paytabs-svg/Samsung_Pay_Logo.png"
+                                alt="Samsung Pay"
+                                width={44}
+                                height={16}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Tamara */}
+                    <div
+                      className={`${styles.paymentCard} ${
+                        selectedOption === "tamara" ? styles.paymentCardActive : ""
+                      }`}
+                    >
+                      <label
+                        className={styles.paymentHeaderLabel}
+                        htmlFor="checkout_payment_method_tamara"
+                      >
+                        <input
+                          className={styles.srOnlyRadio}
+                          type="radio"
+                          name="checkout_payment_method"
+                          id="checkout_payment_method_tamara"
+                          value="tamara"
+                          checked={selectedOption === "tamara"}
+                          onChange={handleRadioChange}
+                        />
+                        <div className={styles.paymentHeaderLeft}>
+                          <TickIndicator selected={selectedOption === "tamara"} />
+                          <div className={styles.paymentInfo}>
+                            <div className={styles.paymentTitleRow}>
+                              <span className={styles.paymentTitle}>
+                                {isRtl ? "تمارا" : "Tamara"}
+                              </span>
+                              <TamaraWidget inlineType="4" inlineVariant="text" />
+                            </div>
+                            <p className={styles.paymentDesc}>
+                              {isRtl
+                                ? "قسّم فاتورتك على 4 دفعات بدون فوائد."
+                                : "Split into 4 interest-free payments."}
+                            </p>
+                          </div>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Tabby */}
+                    <div
+                      className={`${styles.paymentCard} ${
+                        selectedOption === "tabby" ? styles.paymentCardActive : ""
+                      } ${tabbyRemainingSeconds > 0 ? styles.paymentCardDisabled : ""}`}
+                      onClick={() => {
+                        if (tabbyRemainingSeconds > 0) {
+                          toast.warn(
+                            isRtl
+                              ? `خدمة تابي متوقفة مؤقتاً (${formatTabbyCountdown(tabbyRemainingSeconds)}). يرجى اختيار طريقة دفع أخرى.`
+                              : `Tabby is paused (${formatTabbyCountdown(tabbyRemainingSeconds)} left). Please select another payment method.`,
+                            { position: "bottom-right", autoClose: 4000 }
+                          );
+                        }
+                      }}
+                    >
+                      <label
+                        className={styles.paymentHeaderLabel}
+                        htmlFor="checkout_payment_method_tabby"
+                      >
+                        <input
+                          className={styles.srOnlyRadio}
+                          type="radio"
+                          name="checkout_payment_method"
+                          id="checkout_payment_method_tabby"
+                          value="tabby"
+                          checked={selectedOption === "tabby"}
+                          onChange={handleRadioChange}
+                          disabled={tabbyRemainingSeconds > 0}
+                        />
+                        <div className={styles.paymentHeaderLeft}>
+                          <TickIndicator selected={selectedOption === "tabby"} />
+                          <div className={styles.paymentInfo}>
+                            <div className={styles.paymentTitleRow}>
+                              <Image
+                                src="/assets/images/paymentGateway/Tabby.png"
+                                width={52}
+                                height={20}
+                                alt="Tabby"
+                              />
+                              <span className={styles.paymentTitle}>{t("CheckoutTitle")}</span>
+                              {tabbyRemainingSeconds > 0 && (
+                                <span className={styles.tabbyPausedNote}>
+                                  ({formatTabbyCountdown(tabbyRemainingSeconds)})
+                                </span>
+                              )}
+                            </div>
+                            <p className={styles.paymentDesc}>
+                              {tabbyRemainingSeconds > 0
+                                ? isRtl
+                                  ? "متوقفة مؤقتاً لمدة 10 دقائق. يرجى اختيار طريقة دفع أخرى."
+                                  : "Paused for 10 minutes. Select another payment method to complete your order now."
+                                : t("CheckoutDescription")}
+                            </p>
+                          </div>
+                        </div>
+                      </label>
+
+                      {selectedOption === "tabby" && tabbyRemainingSeconds === 0 && (
+                        <div className={styles.tabbyExpandWrap}>
+                          <div id="tabbyCard" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Cash on Delivery (placed last so online methods come first, + Inline OTP Vault) */}
+                    {!hasPreBookItem && (
+                      <div
+                        className={`${styles.paymentCard} ${
+                          selectedOption === "cod" ? styles.paymentCardActive : ""
+                        }`}
+                      >
+                        <label
+                          className={styles.paymentHeaderLabel}
+                          htmlFor="checkout_payment_method_cod"
+                        >
+                          <input
+                            className={styles.srOnlyRadio}
+                            type="radio"
+                            name="checkout_payment_method"
+                            id="checkout_payment_method_cod"
+                            value="cod"
+                            checked={selectedOption === "cod"}
+                            onChange={handleRadioChange}
+                          />
+                          <div className={styles.paymentHeaderLeft}>
+                            <TickIndicator selected={selectedOption === "cod"} />
+                            <div className={styles.paymentInfo}>
+                              <span className={styles.paymentTitle}>
+                                {isRtl ? "الدفع عند الاستلام" : "Cash on delivery"}
+                              </span>
+                              <p className={styles.paymentDesc}>
+                                {isRtl
+                                  ? "الدفع نقداً عند التوصيل. لا يمكن إلغاء طلبات الدفع عند الاستلام بعد تأكيدها."
+                                  : "Pay in cash upon delivery. Cash orders cannot be cancelled once placed."}
+                              </p>
+                            </div>
+                          </div>
+
+                          {codFeeAmount > 0 && (
+                            <span className={styles.paymentRightMeta}>
+                              +{codFeeAmount} {currency.symbol}
+                            </span>
+                          )}
+                        </label>
+
+                        {selectedOption === "cod" && renderDeliveryOtpVault("cod")}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              {/* 30% Sticky Desktop Column */}
+              <aside className={styles.asideCol}>
+                {/* Order Summary */}
+                <div className={styles.summaryBlock}>
                   <FreeGiftFeature
                     couponData={couponData}
                     autoPopup={true}
@@ -1634,420 +3579,1010 @@ export default function Checkout() {
                     onForcedClose={() => setForceFocGiftPopup(false)}
                     onEligibilityChange={setFocGiftEligibility}
                   />
-                  <div className={`checkout__totals ${isOrderSummaryOpen ? "is-open" : ""}`}>
-                    {/* Collapsible Header/Toggle Bar */}
-                    <div 
-                      className="checkout-summary-toggle-bar" 
-                      onClick={() => setIsOrderSummaryOpen(!isOrderSummaryOpen)}
-                      role="button"
+
+                  <div className={styles.summaryCard}>
+                    <button
+                      type="button"
+                      className={`${styles.summaryToggleBtn} ${
+                        isOrderSummaryOpen ? styles.summaryToggleBtnExpanded : ""
+                      }`}
+                      onClick={() => setIsOrderSummaryOpen((prev) => !prev)}
                       aria-expanded={isOrderSummaryOpen}
                     >
-                      <div className="toggle-left">
-                        <svg className="summary-bag-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
-                          <line x1="3" y1="6" x2="21" y2="6"></line>
-                          <path d="M16 10a4 4 0 0 1-8 0"></path>
-                        </svg>
-                        <span className="toggle-text toggle-text-desktop">
-                          Order Summary
+                      <div className={styles.summaryToggleLeft}>
+                        <span className={styles.summaryToggleTitle}>
+                          {isRtl ? "ملخص الطلب" : "Order summary"}
                         </span>
-                        <span className="toggle-text toggle-text-mobile">
-                          {isOrderSummaryOpen ? "Hide order summary" : "Show order summary"}
-                        </span>
-                        <svg 
-                          className={`toggle-chevron ${isOrderSummaryOpen ? "rotated" : ""}`} 
-                          viewBox="0 0 24 24" 
-                          width="16" 
-                          height="16" 
-                          fill="none" 
-                          stroke="currentColor" 
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
+                        <span className={styles.summaryCountText}>({totalItemQty})</span>
+                        <span
+                          className={`${styles.summaryChevron} ${
+                            isOrderSummaryOpen ? styles.summaryChevronOpen : ""
+                          }`}
                         >
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
-                      </div>
-                      <div className="toggle-right">
-                        <span className="summary-total-price">
-                          {finalOrderPrice} {currency.symbol}
+                          <ChevronDownIcon />
                         </span>
                       </div>
-                    </div>
 
-                    {/* Collapsible Content */}
-                    <div className={`checkout-summary-collapsible-content ${isOrderSummaryOpen ? "expanded" : ""}`}>
-                      <div className="cart-items-collapse">
-                        <table className="checkout-cart-items">
-                          <thead> <tr> <th>PRODUCT</th> <th>SUBTOTAL</th> </tr> </thead>
-                          <tbody> {cartProducts.map((elm, i) => ( <tr key={i}> <td> {he.decode(elm.product_name)} x {elm.quantity} </td> {subTotalPrice(elm)} </tr> ))} </tbody>
-                        </table>
-                      </div>
-                      
-                      <table className="checkout-totals">
-                        <tbody>
-                          <tr> <th>SUBTOTAL</th> <td> {totalPrice.toFixed(2)}{currency.symbol} </td> </tr>
-                          <tr> <th>SHIPPING</th> <td> {freeShippingFlag ? "You Got Free Shipping" : `Shipping Cost: ${shippingServiceCharges[0].price}${currency.symbol}`} </td> </tr>
-                          <tr> <th>SERVICE FEE</th> <td> {shippingServiceCharges[1].price} {currency.symbol} </td> </tr>
-                          {selectedOption === "cod" && ( <tr> <th>COD Charges</th> <td> {shippingServiceCharges[2].price}{currency.symbol} </td> </tr> )}
-                          <tr> 
-                            <th>TOTAL</th>
-                            <td> 
-                              {finalOrderPrice} {currency.symbol} (includes {totalVat} {currency.symbol} VAT)
-                            </td>
-                          </tr>
-                        </tbody>
-                      </table>
-                      <TamaraWidget amount={finalOrderPrice} inlineType='2' inlineVariant='outlined'/>
-                    </div>
-                  </div>
+                      <span className={styles.summaryTogglePrice}>
+                        {finalOrderPrice} {currency.symbol}
+                      </span>
+                    </button>
 
-                  <div className="checkout__coupon-wrapper premium-coupon-container">
-                    <div className="premium-coupon-header">
-                      <span className="premium-coupon-title">Have a promo code?</span>
-                      <button className="premium-coupon-view-btn" onClick={(e) => { e.preventDefault(); setShowCouponModal(true); }}>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21.5 12H16c-.7 2-3 3-4.5 1.5S10 9 12 8c2-1 4.5.5 4.5 2.5h5"></path>
-                          <path d="M3 6h18v12H3z"></path>
-                        </svg>
-                        View Offers
-                      </button>
-                    </div>
-
-                    {couponError && <div className="premium-coupon-msg error">{couponError}</div>}
-                    {couponSuccess && <div className="premium-coupon-msg success">{couponSuccess}</div>}
-
-                    <div className="premium-coupon-input-group">
-                      <input 
-                        className="premium-coupon-input" 
-                        type="text" 
-                        name="coupon_code" 
-                        placeholder="Enter code" 
-                        value={couponCode} 
-                        onChange={handleCouponChange} 
-                        disabled={!!couponData}
-                      />
-                      {!couponData ? ( 
-                        <button className="premium-coupon-apply-btn" onClick={(e) => { e.preventDefault(); applyCoupon(e); }}>Apply</button> 
-                      ) : ( 
-                        <button className="premium-coupon-remove-btn" onClick={(e) => { e.preventDefault(); removeCoupon(e); }}>Remove</button> 
-                      )}
-                    </div>
-                  
-
-                </div>
-
-
-                  {/* Complete Your Order Slider on Checkout */}
-                  <CompleteOrderSlider />
-
-                  <div className="checkout__payment-methods">
-                    {!hasPreBookItem && <div className={`form-check premium-payment-card ${selectedOption === "cod" ? "active" : ""}`}>
-                      <input className="form-check-input form-check-input_fill" type="radio" name="checkout_payment_method" id="checkout_payment_method_3" value={"cod"} checked={selectedOption === "cod"} onChange={handleRadioChange} />
-                      <label className="form-check-label" htmlFor="checkout_payment_method_3" > Cash on delivery </label>
-                    </div>}
-                    <div className={`form-check premium-payment-card ${selectedOption === "paytabs" ? "active" : ""}`}>
-                      <input className="form-check-input form-check-input_fill" type="radio" name="checkout_payment_method" id="checkout_payment_method_4" value={"paytabs"} checked={selectedOption === "paytabs"} onChange={handleRadioChange} />
-                      <label className="form-check-label" htmlFor="checkout_payment_method_4">
-                        PayTabs - Credit / Debit Card
-                        <div className="payment-logos">
-                          <svg xmlns="http://www.w3.org/2000/svg" width="60" height="20" viewBox="0 0 77 16" >
-                            <g transform="translate(-523 -415)">
-                              <rect style={{ fill: "#fff", opacity: 0 }} className="a" width="77" height="16" transform="translate(523 415)"/>
-                              <path style={{ fill: "#2a2a6c" }} className="b" d="M70.75,432.369l-5.76,13.746H61.23L58.4,435.145a1.522,1.522,0,0,0-.847-1.21,15.018,15.018,0,0,0-3.509-1.167l.087-.4h6.049a1.657,1.657,0,0,1,1.64,1.4l1.5,7.955,3.7-9.357H70.75m14.727,9.256c.017-3.625-5.017-3.823-4.98-5.446.009-.494.479-1.019,1.507-1.151a6.719,6.719,0,0,1,3.507.612l.624-2.912a9.55,9.55,0,0,0-3.325-.609c-3.515,0-5.989,1.869-6.009,4.543-.023,1.978,1.765,3.082,3.113,3.741,1.385.674,1.847,1.1,1.842,1.708-.008.923-1.1,1.325-2.126,1.344a7.433,7.433,0,0,1-3.654-.869l-.644,3.014a10.87,10.87,0,0,0,3.956.731c3.735,0,6.178-1.849,6.19-4.707m9.28,4.49h3.29l-2.87-13.746H92.14a1.624,1.624,0,0,0-1.514,1.007l-5.332,12.739h3.732l.741-2.053H94.33Zm-3.967-4.87,1.872-5.161,1.077,5.161Zm-14.959-8.875L72.89,446.114H69.334l2.942-13.746Z" transform="translate(470.495 -16.119)" />
-                              <g transform="translate(1.466 -18.353)">
-                                <rect style={{ fill: "#ff5f00" }} className="c" width="6.84" height="11.172" transform="translate(581.019 435.873)" />
-                                <path style={{ fill: "#eb001b" }} className="d" d="M16.226,14.558A7.093,7.093,0,0,1,18.94,8.973a7.1,7.1,0,1,0,0,11.172,7.093,7.093,0,0,1-2.714-5.587Z" transform="translate(565.497 426.902)" />
-                                <path style={{ fill: "#f79e1b" }} className="e" d="M119.946,64.636v-.229h.1V64.36h-.235v.047h.093v.229Zm.456,0V64.36h-.071l-.083.2-.083-.2h-.071v.276h.051v-.209l.077.18h.053l.077-.18v.209Z" transform="translate(475.307 381.226)" />
-                                <path style={{ fill: "#f79e1b" }} className="e" d="M77.186,14.547a7.1,7.1,0,0,1-11.5,5.585,7.1,7.1,0,0,0,0-11.172,7.1,7.1,0,0,1,11.5,5.585Z" transform="translate(518.747 426.913)"/>
-                              </g>
-                            </g>
-                          </svg> 
-                          <Image src="/assets/images/paytabs-svg/UnionPay_logo.png" alt="Union Pay" width={50} height={20} />
-                          <Image src="/assets/images/paytabs-svg/Apple_Pay_logo.png" alt="Apple Pay" width={50} height={20} />
-                          <Image src="/assets/images/paytabs-svg/Samsung_Pay_Logo.png" alt="Samsung Pay" width={50} height={20} />
-                        </div>
-                      </label>
-                    </div>
-                    
-                    <div className={`form-check premium-payment-card ${selectedOption === "tamara" ? "active" : ""}`}>
-                      <input className="form-check-input form-check-input_fill" type="radio" name="checkout_payment_method" id="checkout_payment_method_5" value={'tamara'} checked={selectedOption === 'tamara'} onChange={handleRadioChange} />
-                      <label className="form-check-label" htmlFor="checkout_payment_method_5" style={{display: "inline-flex", alignItems: "center", gap: "8px"}} > 
-                        Tamara - No interest, No fees. <TamaraWidget inlineType='4' inlineVariant='text'/> 
-                      </label>
-                    </div>
-
-                    <div 
-                      className={`form-check premium-payment-card ${selectedOption === "tabby" ? "active" : ""} ${tabbyRemainingSeconds > 0 ? "tabby-disabled" : ""}`}
-                      style={tabbyRemainingSeconds > 0 ? { opacity: 0.58, cursor: "not-allowed", position: "relative" } : {}}
-                      onClick={() => {
-                        if (tabbyRemainingSeconds > 0) {
-                          toast.warn(
-                            locale === "ar"
-                              ? `خدمة تابي متوقفة مؤقتاً (متبقي ${formatTabbyCountdown(tabbyRemainingSeconds)}). يُرجى اختيار وسيلة دفع أخرى.`
-                              : `Tabby is currently paused (${formatTabbyCountdown(tabbyRemainingSeconds)} remaining). Please choose Card or Cash on Delivery.`,
-                            { position: "bottom-right", autoClose: 4000 }
-                          );
-                        }
-                      }}
+                    <div
+                      className={`${styles.summaryBody} ${
+                        isOrderSummaryOpen ? styles.summaryBodyOpen : ""
+                      }`}
                     >
-                      <input 
-                        className="form-check-input form-check-input_fill" 
-                        type="radio" 
-                        name="checkout_payment_method" 
-                        id="checkout_payment_method_6" 
-                        value={'tabby'} 
-                        checked={selectedOption === 'tabby'} 
-                        onChange={handleRadioChange}
-                        disabled={tabbyRemainingSeconds > 0}
-                        style={{ cursor: tabbyRemainingSeconds > 0 ? "not-allowed" : "pointer" }}
-                      />
-                      <label className="form-check-label" htmlFor="checkout_payment_method_6" style={{ cursor: tabbyRemainingSeconds > 0 ? "not-allowed" : "pointer" }}>
-                        <div style={{display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap"}}>
-                          <Image src="/assets/images/paymentGateway/Tabby.png" width="60" height="25" alt="Tabby Logo" />
-                          <span>{t("CheckoutTitle")} <sup style={{fontSize: "0.7em"}}><strong>ⓘ</strong></sup></span>
-                          {tabbyRemainingSeconds > 0 && (
-                            <span 
-                              style={{
-                                fontSize: "0.78rem",
-                                fontWeight: "600",
-                                color: "#b45309",
-                                backgroundColor: "#fef3c7",
-                                border: "1px solid #fde68a",
-                                borderRadius: "12px",
-                                padding: "2px 8px",
-                                display: "inline-flex",
-                                alignItems: "center",
-                                gap: "4px"
-                              }}
-                            >
-                              ⏳ {locale === "ar" ? "موقف مؤقتاً" : "Paused"} ({formatTabbyCountdown(tabbyRemainingSeconds)})
+                      <div className={styles.summaryItemList}>
+                        {cartProducts.map((elm, i) => (
+                          <div key={`${elm.product_id}-${i}`} className={styles.summaryItemRow}>
+                            <div className={styles.summaryThumbWrap}>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={getCartItemImage(elm)}
+                                alt={he.decode(elm.product_name || "Product")}
+                                className={styles.summaryThumbImg}
+                                loading="lazy"
+                                onError={(e) => {
+                                  e.currentTarget.onerror = null;
+                                  e.currentTarget.src = "/assets/images/ahmed-favicon.png";
+                                }}
+                              />
+                              <span className={styles.summaryQtyBubble}>{elm.quantity}</span>
+                            </div>
+
+                            <div className={styles.summaryItemDetails}>
+                              <p className={styles.summaryItemName}>
+                                {he.decode(elm.product_name || "")}
+                              </p>
+                            </div>
+
+                            {renderSummaryItemPrice(elm)}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className={styles.ledgerRows}>
+                        <div className={styles.ledgerRow}>
+                          <span>{isRtl ? "المجموع الفرعي" : "Subtotal"}</span>
+                          <span className={styles.ledgerValue}>
+                            {totalPrice.toFixed(2)} {currency.symbol}
+                          </span>
+                        </div>
+
+                        <div className={styles.ledgerRow}>
+                          <span>{isRtl ? "الشحن" : "Shipping"}</span>
+                          {freeShippingFlag ? (
+                            <span className={styles.freeShipText}>
+                              {isRtl ? "مجاني" : "Free"}
+                            </span>
+                          ) : (
+                            <span className={styles.ledgerValue}>
+                              {shippingServiceCharges[0]?.price} {currency.symbol}
                             </span>
                           )}
                         </div>
-                        {tabbyRemainingSeconds > 0 ? (
-                          <span style={{ fontWeight: "500", fontSize: "0.8rem", color: "#b45309", marginTop: "4px", display: "block", lineHeight: "1.4" }}>
-                            {locale === "ar"
-                              ? "تم إيقاف تابي مؤقتاً لمدة 10 دقائق بعد محاولة ملغاة أو غير مكتملة. يمكنك المحاولة مجدداً بعد انتهاء المؤقت، أو الدفع بالبطاقة / عند الاستلام لإتمام طلبك الآن."
-                              : "Temporarily paused for 10 minutes following an incomplete or declined attempt. You may try again when the timer ends, or select Card / COD to complete your order now."}
+
+                        <div className={styles.ledgerRow}>
+                          <span>{isRtl ? "رسوم الخدمة" : "Service fee"}</span>
+                          <span className={styles.ledgerValue}>
+                            {shippingServiceCharges[1]?.price} {currency.symbol}
                           </span>
-                        ) : (
-                          <span style={{fontWeight: "normal", fontSize: "0.8rem", color: "#666", marginTop: "4px"}}>{t("CheckoutDescription")}</span>
+                        </div>
+
+                        {selectedOption === "cod" && (
+                          <div className={styles.ledgerRow}>
+                            <span>
+                              {isRtl ? "رسوم الدفع عند الاستلام" : "Cash on delivery fee"}
+                            </span>
+                            <span className={styles.ledgerValue}>
+                              {shippingServiceCharges[2]?.price} {currency.symbol}
+                            </span>
+                          </div>
                         )}
-                      </label>
-                      {selectedOption == 'tabby' && tabbyRemainingSeconds === 0 && <div id="tabbyCard" style={{marginTop: "12px"}}></div>}
-                    </div> 
 
-                    <div className="policy-wrapper mt-3">
-                      <p className="small text-muted mb-3" style={{ lineHeight: '1.5' }}>
-                        {locale === 'ar' ? "سيتم استخدام بياناتك الشخصية لمعالجة طلبك، ودعم تجربتك في هذا الموقع، ولأغراض أخرى موصوفة في " : "Your personal data will be used to process your order, support your experience throughout this website, and for other purposes described in our " }
-                        <Link href={`/${locale}/privacy`} className="text-dark text-decoration-underline fw-medium" target="_blank"> {locale === 'ar' ? "سياسة الخصوصية." : "privacy policy."} </Link>
-                      </p>
+                        <div className={styles.ledgerDivider} />
 
-                      {/* Interactive Checkbox */}
-                      <div className="form-check d-flex align-items-start p-0">
-                        <input className="form-check-input border-secondary" type="checkbox" id="terms-agreement" required style={{ marginTop: '0.25rem', width: '1.1em', height: '1.1em', cursor: 'pointer', marginLeft: locale === 'ar' ? '0.5rem' : '0', marginRight: locale === 'ar' ? '0' : '0.5rem' }} />
-                        <label htmlFor="terms-agreement" className="form-check-label small" style={{ cursor: 'pointer', userSelect: 'none' }} >
-                          {locale === 'ar' ? "لقد قرأت ووافقت على " : "I have read and agree to the website "}
-                          <Link href={`/${locale}/terms`} className="text-primary text-decoration-underline" target="_blank" > {locale === 'ar' ? "شروط وأحكام الموقع" : "terms and conditions"} </Link>
-                          <span className="text-danger fw-bold mx-1">*</span>
-                        </label>
+                        <div className={styles.ledgerTotalRow}>
+                          <span className={styles.ledgerTotalLabel}>
+                            {isRtl ? "الإجمالي" : "Total"}
+                          </span>
+                          <div className={styles.ledgerTotalRight}>
+                            <span className={styles.ledgerTotalAmount}>
+                              {finalOrderPrice} {currency.symbol}
+                            </span>
+                            <span className={styles.ledgerVatNote}>
+                              {isRtl
+                                ? `شامل ضريبة القيمة المضافة (${totalVat} ${currency.symbol})`
+                                : `Includes ${totalVat} ${currency.symbol} VAT`}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className={styles.tamaraSummaryWrap}>
+                        <TamaraWidget
+                          amount={finalOrderPrice}
+                          inlineType="2"
+                          inlineVariant="outlined"
+                        />
                       </div>
                     </div>
                   </div>
+                </div>
 
-                  {error ? (
-                    <div
-                      style={{
-                        backgroundColor: "#ffebe9",
-                        color: "#cf1e1e",
-                        padding: "14px 20px",
-                        marginBottom: "1rem",
-                        textAlign: "center",
-                        fontSize: "15px",
-                        fontWeight: "500",
-                        borderRadius: "2px",
-                        width: "22rem",
-                        maxWidth: "100%",
-                      }}
-                    >
-                      {error}
+                {/* Promo Code (Security-Gated for Unverified Guests) */}
+                <div className={`${styles.couponCard} ${styles.couponBlock}`}>
+                  <div className={styles.couponTopRow}>
+                    <span className={styles.couponHeading}>
+                      {isRtl ? "رمز الخصم" : "Promo code"}
+                    </span>
+
+                    {isPromoUnlocked && (
+                      <button
+                        type="button"
+                        className={styles.viewOffersBtn}
+                        onClick={() => setShowCouponModal(true)}
+                      >
+                        {isRtl ? "العروض المتاحة" : "Available offers"}
+                        {coupons.length > 0 ? ` (${coupons.length})` : ""}
+                      </button>
+                    )}
+                  </div>
+
+                  {!isPromoUnlocked ? (
+                    <div className={styles.couponLockedBox}>
+                      <span>
+                        {isRtl
+                          ? "أكد رقم هاتفك لعرض أو استخدام رموز الخصم."
+                          : "Verify your mobile number to view or apply promo codes."}
+                      </span>
+                      <button
+                        type="button"
+                        className={styles.viewOffersBtn}
+                        onClick={focusGuestOtpSection}
+                      >
+                        {isRtl ? "تأكيد الرقم" : "Verify"}
+                      </button>
                     </div>
-                  ) : success ? (
-                    <div
-                      style={{
-                        backgroundColor: "#e8f5e9",
-                        color: "#2e7d32",
-                        padding: "14px 20px",
-                        marginBottom: "1rem",
-                        textAlign: "center",
-                        fontSize: "15px",
-                        fontWeight: "500",
-                        borderRadius: "2px",
-                        width: "22rem",
-                        maxWidth: "100%",
-                      }}
-                    >
-                      {success}
+                  ) : (
+                    <>
+                      <div className={styles.couponInputRow}>
+                        <input
+                          type="text"
+                          name="coupon_code"
+                          className={styles.couponInput}
+                          placeholder={isRtl ? "أدخل الرمز" : "Code"}
+                          value={couponCode}
+                          onChange={handleCouponChange}
+                          disabled={!!couponData}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              if (!couponData) applyCoupon(e);
+                            }
+                          }}
+                        />
+                        {!couponData ? (
+                          <button
+                            type="button"
+                            className={styles.couponApplyBtn}
+                            onClick={applyCoupon}
+                          >
+                            {isRtl ? "تطبيق" : "Apply"}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.couponRemoveBtn}
+                            onClick={removeCoupon}
+                          >
+                            {isRtl ? "إزالة" : "Remove"}
+                          </button>
+                        )}
+                      </div>
+
+                      {couponError && <div className={styles.otpAlertError}>{couponError}</div>}
+                      {couponSuccess && (
+                        <div className={styles.otpAlertSuccess}>{couponSuccess}</div>
+                      )}
+                    </>
+                  )}
+
+                  {!isLoggedIn && !couponData && (
+                    <div className={styles.welcomeBonusBox}>
+                      <span>
+                        {isRtl ? (
+                          <>
+                            يحصل العملاء الجدد على{" "}
+                            <span className={styles.welcomeBonusHighlight}>
+                              خصم ترحيبي 10%
+                            </span>{" "}
+                            عند تسجيل الدخول.
+                          </>
+                        ) : (
+                          <>
+                            New users get a{" "}
+                            <span className={styles.welcomeBonusHighlight}>
+                              10% welcome bonus
+                            </span>{" "}
+                            when signed in.
+                          </>
+                        )}
+                      </span>
+                      <div className={styles.welcomeBonusLinks}>
+                        <button
+                          type="button"
+                          onClick={() => openModalUserlogin("login")}
+                          className={styles.welcomeBonusLink}
+                        >
+                          {isRtl ? "تسجيل الدخول" : "Log in"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openModalUserlogin("register")}
+                          className={styles.welcomeBonusLink}
+                        >
+                          {isRtl ? "إنشاء حساب" : "Sign up"}
+                        </button>
+                      </div>
                     </div>
-                  ) : null}
-                  <div className="mobile_fixed-btn_wrapper">
-                    <div className="button-wrapper container">
-                      <button className="btn btn-primary w-100 text-uppercase btn-checkout" type="submit" disabled={disablePlaceOrder} > {isLoading ? "Loading..." : "Place Order"} </button>
+                  )}
+                </div>
+
+                {/* Consent & Submit */}
+                <div
+                  ref={termsSectionRef}
+                  className={`${styles.submitCard} ${styles.submitBlock}`}
+                >
+                  <p className={styles.policyCopy}>
+                    {isRtl
+                      ? "تُستخدم بياناتك الشخصية لمعالجة طلبك وفقاً لـ "
+                      : "Your personal data is used to process your order as described in our "}
+                    <button
+                      type="button"
+                      className={styles.policyLink}
+                      onClick={() => setActivePolicyModal("privacy")}
+                    >
+                      {isRtl ? "سياسة الخصوصية." : "privacy policy."}
+                    </button>
+                  </p>
+
+                  <label className={styles.termsRow} htmlFor="terms-agreement">
+                    <input
+                      id="terms-agreement"
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => {
+                        setTermsAccepted(e.target.checked);
+                        if (fieldErrors.terms) {
+                          setFieldErrors((prev) => ({ ...prev, terms: undefined }));
+                        }
+                      }}
+                      className={styles.checkInput}
+                      style={{ marginTop: "2px" }}
+                    />
+                    <span className={styles.termsLabel}>
+                      {isRtl ? "أوافق على " : "I agree to the "}
+                      <button
+                        type="button"
+                        className={styles.policyLink}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setActivePolicyModal("terms");
+                        }}
+                      >
+                        {isRtl ? "الشروط والأحكام" : "terms and conditions"}
+                      </button>
+                      <span className={styles.requiredStar}>*</span>
+                    </span>
+                  </label>
+                  {fieldErrors.terms && (
+                    <p className={styles.fieldErrorMsg} style={{ marginTop: "-0.5rem" }}>
+                      {fieldErrors.terms}
+                    </p>
+                  )}
+
+                  {error && <div className={styles.orderAlertError}>{error}</div>}
+                  {success && <div className={styles.orderAlertSuccess}>{success}</div>}
+
+                  <div className={styles.ctaDock}>
+                    {!selectedOption ? (
+                      <button
+                        type="button"
+                        className={styles.stepHelperBtn}
+                        onClick={() => {
+                          if (paymentSectionRef.current) {
+                            paymentSectionRef.current.scrollIntoView({
+                              behavior: "smooth",
+                              block: "center",
+                            });
+                          }
+                        }}
+                      >
+                        {isRtl ? "اختر طريقة الدفع للمتابعة" : "Select a payment method above"}
+                      </button>
+                    ) : isOtpBlocking ? (
+                      <button
+                        type="button"
+                        className={styles.stepHelperBtn}
+                        onClick={() => {
+                          if (!isLoggedIn && !isGuestBillingVerified) {
+                            focusGuestOtpSection();
+                          } else {
+                            focusDeliveryOtpSection();
+                          }
+                        }}
+                      >
+                        {selectedOption === "cod"
+                          ? isRtl
+                            ? "أكد رقم الهاتف لإتمام طلب الدفع عند الاستلام"
+                            : "Verify your mobile number for cash on delivery"
+                          : isRtl
+                          ? "أكد رقم الهاتف للمتابعة"
+                          : "Verify your mobile number to continue"}
+                      </button>
+                    ) : null}
+
+                    <div className={styles.ctaDockRow}>
+                      <div className={styles.ctaDockMobilePrice}>
+                        <span className={styles.ctaDockPriceLabel}>
+                          {isRtl ? "الإجمالي" : "Total"}
+                        </span>
+                        <span className={styles.ctaDockPriceValue}>
+                          {finalOrderPrice} {currency.symbol}
+                        </span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        className={styles.placeOrderBtn}
+                        disabled={isLoading}
+                      >
+                        {isLoading
+                          ? isRtl
+                            ? "جاري التنفيذ..."
+                            : "Processing..."
+                          : !selectedOption
+                          ? isRtl
+                            ? "اختر طريقة الدفع"
+                            : "Select payment method"
+                          : selectedOption === "cod"
+                          ? isRtl
+                            ? "مراجعة طلب الدفع عند الاستلام"
+                            : "Review cash order"
+                          : isRtl
+                          ? "تأكيد الطلب"
+                          : "Place order"}
+                      </button>
                     </div>
                   </div>
                 </div>
-              </div>
+              </aside>
             </div>
           </form>
         </>
-
       ) : (
-        <>
-          <div className="fs-20">Your Shopping cart is empty</div>
-          <button className="btn mt-3 mb-3 btn-light"> <Link href={`/${locale}/shop`}>Shop Now</Link> </button>
-        </>
+        <div className={styles.emptyStateCard}>
+          <h2 className={styles.emptyStateTitle}>
+            {isRtl ? "حقيبة التسوق فارغة" : "Your bag is empty."}
+          </h2>
+          <Link href={`/${locale}/shop`} className={styles.emptyShopLink}>
+            {isRtl ? "متابعة التسوق" : "Continue shopping"}
+          </Link>
+        </div>
       )}
 
-      {/* ── Address Modal (Add / Edit) ──────────────────────────────────────── */}
-      {(isAddingNewAddress || isEditingAddress) && (
+      {/* ── Confirm Cash Order Blocker Modal (with 8s Auto-Approve Progress Button) ── */}
+      {showCodConfirmModal && (
         <div
-          style={{
-            position: "fixed", inset: 0, zIndex: 9999,
-            background: "rgba(0,0,0,0.55)",
-            display: "flex", alignItems: "center", justifyContent: "center",
-            padding: "16px",
+          className={styles.modalBackdrop}
+          onClick={() => {
+            if (!isLoading) setShowCodConfirmModal(false);
           }}
-          onClick={() => { setIsAddingNewAddress(false); setIsEditingAddress(false); setAddressSaveError(null); }}
         >
           <div
-            style={{
-              background: "#fff",
-              borderRadius: "12px",
-              width: "100%",
-              maxWidth: "440px",
-              padding: "28px 24px 24px",
-              boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
-              position: "relative",
-            }}
+            className={styles.modalSheet}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cod-confirm-title"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Header */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
-              <h5 style={{ margin: 0, fontSize: "16px", fontWeight: 600, color: "#1a1a1a" }}>
-                {isEditingAddress ? "Edit Address" : "Add New Address"}
-              </h5>
+            <div className={styles.modalHeader}>
+              <h3 id="cod-confirm-title" className={styles.modalTitle}>
+                {isRtl ? "تأكيد طلب الدفع عند الاستلام" : "Confirm cash on delivery"}
+              </h3>
               <button
                 type="button"
-                onClick={() => { setIsAddingNewAddress(false); setIsEditingAddress(false); setAddressSaveError(null); setNewAddressForm({ area: "", building: "", emirates: "" }); }}
-                style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#666", lineHeight: 1, padding: "2px 6px" }}
+                className={styles.modalCloseBtn}
+                aria-label={isRtl ? "إغلاق" : "Close"}
+                onClick={() => setShowCodConfirmModal(false)}
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
 
-            {/* Area / Mantaqa */}
-            <div className="form-floating mb-3">
-              <input
-                type="text"
-                className="form-control"
-                id="modal_new_addr_area"
-                placeholder=" "
-                name="area"
-                value={newAddressForm.area}
-                onChange={handleNewAddressChange}
-                maxLength={15}
-              />
-              <label htmlFor="modal_new_addr_area">Area / Mantaqa *</label>
-            </div>
-
-            {/* Building / Villa */}
-            <div className="form-floating mb-3">
-              <input
-                type="text"
-                className="form-control"
-                id="modal_new_addr_building"
-                placeholder=" "
-                name="building"
-                value={newAddressForm.building}
-                onChange={handleNewAddressChange}
-              />
-              <label htmlFor="modal_new_addr_building">Building / Villa / Apartment *</label>
-            </div>
-
-            {/* Emirate */}
-            <div className="mb-3">
-              <select
-                className="form-control"
-                id="modal_new_addr_emirates"
-                name="emirates"
-                value={newAddressForm.emirates}
-                onChange={handleNewAddressChange}
-                style={{ height: "58px", borderRadius: "6px", fontSize: "14px", color: newAddressForm.emirates ? "#1a1a1a" : "#888" }}
-              >
-                <option value="">Select Emirate *</option>
-                {countries.map((c, i) => <option key={i} value={c}>{c}</option>)}
-              </select>
-            </div>
-
-            {/* Error */}
-            {addressSaveError && (
-              <div style={{ color: "#e74c3c", fontSize: "13px", marginBottom: "12px", padding: "8px 12px", background: "#fef2f2", borderRadius: "6px" }}>
-                {addressSaveError}
+            <div className={styles.codSummaryBox}>
+              <div className={styles.codSummaryRow}>
+                <span>{isRtl ? "المبلغ المستحق نقداً عند التوصيل" : "Cash due on delivery"}</span>
+                <span className={styles.codSummaryAmount}>
+                  {finalOrderPrice} {currency.symbol}
+                </span>
               </div>
-            )}
+              <div className={styles.codSummaryRow}>
+                <span>{isRtl ? "رقم الهاتف المؤكد" : "Verified mobile"}</span>
+                <span>{normalizedDeliveryMobile}</span>
+              </div>
+              {formattedDeliveryAddress && (
+                <p className={styles.codSummaryAddress}>{formattedDeliveryAddress}</p>
+              )}
+            </div>
 
-            {/* Footer buttons */}
-            <div style={{ display: "flex", gap: "10px", marginTop: "8px" }}>
+            <div className={styles.codWarningBox}>
+              {isRtl
+                ? "يتم تجهيز طلبات الدفع عند الاستلام فوراً ولا يمكن إلغاؤها إلكترونياً بعد تأكيد الطلب."
+                : "Cash on delivery orders are processed immediately and cannot be cancelled online once placed."}
+            </div>
+
+            {/* 8-Second Auto-Approve Animated Confirm Button */}
+            <button
+              type="button"
+              className={styles.codAutoConfirmBtn}
+              disabled={isLoading}
+              onClick={() => executeStoreOrder()}
+            >
+              <span
+                className={styles.codAutoFillBar}
+                style={{ animationDuration: `${COD_AUTO_CONFIRM_SECONDS}s` }}
+                aria-hidden="true"
+              />
+              <span className={styles.codAutoBtnContent}>
+                <span className={styles.codAutoBtnLabelGroup}>
+                  <span className={styles.codAutoBtnTitle}>
+                    {isRtl ? "تأكيد الطلب نقداً" : "Confirm cash order"}
+                  </span>
+                  <span className={styles.codAutoBtnSub}>
+                    {isRtl
+                      ? `سيتم التأكيد تلقائياً خلال ${codCountdown} ثوانٍ (اضغط للتأكيد الآن)`
+                      : `Auto-confirming in ${codCountdown}s (tap to confirm now)`}
+                  </span>
+                </span>
+
+                <span className={styles.codCountdownBadge} aria-hidden="true">
+                  <svg className={styles.codCountdownSvg} viewBox="0 0 24 24">
+                    <circle className={styles.codCountdownTrack} cx="12" cy="12" r="10" />
+                    <circle
+                      className={styles.codCountdownProgress}
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      style={{ animationDuration: `${COD_AUTO_CONFIRM_SECONDS}s` }}
+                    />
+                  </svg>
+                  <span className={styles.codCountdownNum}>{codCountdown}s</span>
+                </span>
+              </span>
+            </button>
+
+            <div className={styles.codSecondaryActions}>
               <button
                 type="button"
-                onClick={() => { setIsAddingNewAddress(false); setAddressSaveError(null); setNewAddressForm({ area: "", building: "", emirates: "" }); }}
-                style={{ flex: 1, padding: "12px", borderRadius: "6px", border: "1px solid #d1d5db", background: "#f9fafb", fontSize: "14px", cursor: "pointer", color: "#374151", fontWeight: 500 }}
+                className={styles.codSwitchOnlineBtn}
+                onClick={() => {
+                  setShowCodConfirmModal(false);
+                  setSelectedOption("paytabs");
+                }}
               >
-                Cancel
+                {codFeeAmount > 0
+                  ? isRtl
+                    ? `الدفع بالبطاقة بدلاً من ذلك (وفر ${codFeeAmount} ${currency.symbol})`
+                    : `Pay by card instead (save ${codFeeAmount} ${currency.symbol})`
+                  : isRtl
+                  ? "الدفع بالبطاقة بدلاً من ذلك"
+                  : "Pay by card instead"}
               </button>
+
               <button
                 type="button"
-                onClick={saveNewAddress}
-                disabled={addressSaving}
-                style={{ flex: 2, padding: "12px", borderRadius: "6px", border: "none", background: addressSaving ? "#9ca3af" : "#1a1a1a", color: "#fff", fontSize: "14px", fontWeight: 600, cursor: addressSaving ? "not-allowed" : "pointer", letterSpacing: "0.5px" }}
+                className={styles.modalCancelBtn}
+                onClick={() => setShowCodConfirmModal(false)}
               >
-                {addressSaving ? "Saving…" : "Save Address"}
+                {isRtl ? "إلغاء والعودة" : "Cancel"}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {showCouponModal && ( 
-        <div className="coupon-modal-overlay" onClick={() => setShowCouponModal(false)} >
-          <div className="coupon-modal" onClick={(e) => e.stopPropagation()} >
-            <div className="coupon-header">
-              <h3>Available Offers</h3>
-              <button className="close-btn" onClick={() => setShowCouponModal(false)} > &times; </button>
+      {/* Add / Edit Address Modal */}
+      {(isAddingNewAddress || isEditingAddress) && (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => {
+            setIsAddingNewAddress(false);
+            setIsEditingAddress(false);
+            setEditingAddressId(null);
+            setAddressSaveError(null);
+          }}
+        >
+          <div className={styles.modalSheet} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>
+                {isEditingAddress
+                  ? isRtl
+                    ? "تعديل العنوان"
+                    : "Edit address"
+                  : isRtl
+                  ? "إضافة عنوان"
+                  : "Add address"}
+              </h3>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label={isRtl ? "إغلاق" : "Close"}
+                onClick={() => {
+                  setIsAddingNewAddress(false);
+                  setIsEditingAddress(false);
+                  setEditingAddressId(null);
+                  setAddressSaveError(null);
+                  setNewAddressForm({ area: "", building: "", emirates: "" });
+                }}
+              >
+                <CloseIcon />
+              </button>
             </div>
-            <div className="coupon-subheader border-bottom"> <h3>Coupon Offers</h3> </div>
-            {couponLoading ? ( <div className="coupon-loading">Loading…</div> ) : coupons.length === 0 ? ( <div className="coupon-empty"> You have no coupons yet. </div> ) : ( 
-              <div className="coupon-body"> 
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.875rem" }}>
+              <div className={styles.fieldGroup}>
+                <label htmlFor="modal_new_addr_area" className={styles.fieldLabel}>
+                  <span>
+                    {isRtl ? "المنطقة" : "Area / Mantaqa"}
+                    <span className={styles.requiredStar}>*</span>
+                  </span>
+                </label>
+                <input
+                  id="modal_new_addr_area"
+                  type="text"
+                  name="area"
+                  maxLength={15}
+                  className={styles.inputControl}
+                  placeholder={isRtl ? "مردف" : "Mirdif"}
+                  value={newAddressForm.area}
+                  onChange={handleNewAddressChange}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor="modal_new_addr_building" className={styles.fieldLabel}>
+                  <span>
+                    {isRtl ? "المبنى / الفيلا / الشقة" : "Building / Villa / Apartment"}
+                    <span className={styles.requiredStar}>*</span>
+                  </span>
+                </label>
+                <input
+                  id="modal_new_addr_building"
+                  type="text"
+                  name="building"
+                  className={styles.inputControl}
+                  placeholder={isRtl ? "اسم المبنى ورقم الشقة" : "Building and unit"}
+                  value={newAddressForm.building}
+                  onChange={handleNewAddressChange}
+                />
+              </div>
+
+              <div className={styles.fieldGroup}>
+                <label htmlFor="modal_new_addr_emirates" className={styles.fieldLabel}>
+                  <span>
+                    {isRtl ? "الإمارة" : "Emirate"}
+                    <span className={styles.requiredStar}>*</span>
+                  </span>
+                </label>
+                <div className={styles.selectWrap}>
+                  <select
+                    id="modal_new_addr_emirates"
+                    name="emirates"
+                    className={styles.selectControl}
+                    value={newAddressForm.emirates}
+                    onChange={handleNewAddressChange}
+                  >
+                    <option value="">{isRtl ? "اختر الإمارة" : "Select emirate"}</option>
+                    {EMIRATES_LIST.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <span className={styles.selectChevron}>
+                    <ChevronDownIcon />
+                  </span>
+                </div>
+              </div>
+
+              {addressSaveError && <div className={styles.otpAlertError}>{addressSaveError}</div>}
+            </div>
+
+            <div className={styles.modalFooter}>
+              <button
+                type="button"
+                className={styles.modalCancelBtn}
+                onClick={() => {
+                  setIsAddingNewAddress(false);
+                  setIsEditingAddress(false);
+                  setEditingAddressId(null);
+                  setAddressSaveError(null);
+                  setNewAddressForm({ area: "", building: "", emirates: "" });
+                }}
+              >
+                {isRtl ? "إلغاء" : "Cancel"}
+              </button>
+              <button
+                type="button"
+                className={styles.modalSaveBtn}
+                disabled={addressSaving}
+                onClick={saveNewAddress}
+              >
+                {addressSaving
+                  ? isRtl
+                    ? "جاري الحفظ..."
+                    : "Saving..."
+                  : isRtl
+                  ? "حفظ"
+                  : "Save"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Manage Saved Addresses Modal (in-checkout replacement for /account_edit_address) */}
+      {showManageAddressesModal && (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => {
+            setShowManageAddressesModal(false);
+            setManageDeleteTargetId(null);
+            setAddressSaveError(null);
+          }}
+        >
+          <div
+            className={`${styles.modalSheet} ${styles.modalSheetManage}`}
+            role="dialog"
+            aria-modal="true"
+            dir={isRtl ? "rtl" : "ltr"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>
+                {isRtl ? "إدارة العناوين" : "Manage addresses"}
+              </h3>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label={isRtl ? "إغلاق" : "Close"}
+                onClick={() => {
+                  setShowManageAddressesModal(false);
+                  setManageDeleteTargetId(null);
+                  setAddressSaveError(null);
+                }}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <p className={styles.manageHint}>
+              {isRtl
+                ? "يمكنك حفظ عنوانين كحد أقصى (المنزل وعنوان آخر) واختيار عنوان التوصيل لطلبك."
+                : "You can save up to 2 delivery addresses (Home and Other) and choose where to deliver."}
+            </p>
+
+            {addressSaveError && (
+              <div className={styles.otpAlertError} style={{ marginBottom: "0.75rem" }}>
+                {addressSaveError}
+              </div>
+            )}
+
+            {savedAddresses.length === 0 ? (
+              <div className={styles.manageEmptyBox}>
+                <p style={{ margin: 0 }}>
+                  {isRtl ? "لا توجد عناوين محفوظة بعد." : "No saved addresses yet."}
+                </p>
+              </div>
+            ) : (
+              <div className={styles.manageAddrList}>
+                {savedAddresses.map((addr, idx) => {
+                  const isSelected = selectedAddressId === addr.id;
+                  const isBusy = manageActionLoadingId === addr.id;
+                  const isConfirmingDelete = manageDeleteTargetId === addr.id;
+
+                  return (
+                    <div
+                      key={addr.id}
+                      className={`${styles.addressCard} ${
+                        isSelected ? styles.addressCardSelected : ""
+                      }`}
+                      onClick={() => selectSavedAddress(addr)}
+                    >
+                      <div className={styles.addressCardTop}>
+                        <div className={styles.addressCardRadioRow}>
+                          <TickIndicator selected={isSelected} />
+                          <span className={styles.addressTypeBadge}>
+                            {idx === 0
+                              ? isRtl
+                                ? "المنزل"
+                                : "Home"
+                              : isRtl
+                              ? "آخر"
+                              : "Other"}
+                          </span>
+                          {addr.isDefault && (
+                            <span className={styles.primaryTag}>
+                              ({isRtl ? "الافتراضي" : "Default"})
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className={styles.addressCardName}>
+                        {addr.name || "-"}
+                        {addr.mobile && (
+                          <span className={styles.addressCardMeta}>{addr.mobile}</span>
+                        )}
+                      </p>
+                      <p className={styles.addressCardStreet}>
+                        {addr.building || "-"}, {addr.area || "-"}
+                        {addr.emirates ? `, ${addr.emirates}` : ""}, UAE
+                      </p>
+
+                      {isConfirmingDelete ? (
+                        <div
+                          className={styles.manageDeleteConfirmRow}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span>
+                            {isRtl ? "تأكيد حذف هذا العنوان؟" : "Delete this address?"}
+                          </span>
+                          <div className={styles.manageAddrActions}>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleConfirmDeleteSavedAddress(addr)}
+                              className={styles.manageDangerBtn}
+                            >
+                              {isBusy
+                                ? isRtl
+                                  ? "جاري الحذف..."
+                                  : "Deleting..."
+                                : isRtl
+                                ? "تأكيد الحذف"
+                                : "Confirm"}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => setManageDeleteTargetId(null)}
+                              className={styles.manageGhostBtn}
+                            >
+                              {isRtl ? "إلغاء" : "Cancel"}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div
+                          className={styles.manageAddrActions}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {!addr.isDefault && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleSetDefaultSavedAddress(addr)}
+                              className={styles.manageGhostBtn}
+                            >
+                              {isRtl ? "تعيين كافتراضي" : "Set as default"}
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => {
+                              setShowManageAddressesModal(false);
+                              setEditingAddressId(addr.id);
+                              setIsEditingAddress(true);
+                              setIsAddingNewAddress(false);
+                              setAddressSaveError(null);
+                              setNewAddressForm({
+                                area: addr.area || "",
+                                building: addr.building || "",
+                                emirates: addr.emirates || "",
+                              });
+                            }}
+                            className={styles.manageGhostBtn}
+                          >
+                            {isRtl ? "تعديل" : "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => setManageDeleteTargetId(addr.id)}
+                            className={styles.manageDangerTextBtn}
+                          >
+                            {isRtl ? "حذف" : "Delete"}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className={styles.modalFooter}>
+              {savedAddresses.length < 2 && (
+                <button
+                  type="button"
+                  className={styles.modalCancelBtn}
+                  onClick={() => {
+                    setShowManageAddressesModal(false);
+                    setIsAddingNewAddress(true);
+                    setIsEditingAddress(false);
+                    setEditingAddressId(null);
+                    setAddressSaveError(null);
+                    setNewAddressForm({ area: "", building: "", emirates: "" });
+                  }}
+                >
+                  {isRtl ? "+ إضافة عنوان" : "+ Add address"}
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.modalSaveBtn}
+                onClick={() => {
+                  setShowManageAddressesModal(false);
+                  setManageDeleteTargetId(null);
+                }}
+              >
+                {isRtl ? "تم" : "Done"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* In-Checkout Privacy Policy & Terms Modal */}
+      {activePolicyModal && (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => setActivePolicyModal(null)}
+        >
+          <div
+            className={`${styles.modalSheet} ${styles.modalSheetWide}`}
+            role="dialog"
+            aria-modal="true"
+            dir={isRtl ? "rtl" : "ltr"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>
+                {activePolicyModal === "privacy"
+                  ? isRtl
+                    ? "سياسة الخصوصية"
+                    : "Privacy Policy"
+                  : isRtl
+                  ? "الشروط والأحكام"
+                  : "Terms & Conditions"}
+              </h3>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label={isRtl ? "إغلاق" : "Close"}
+                onClick={() => setActivePolicyModal(null)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            <div className={styles.policyModalBody}>
+              {activePolicyModal === "privacy" ? <Privacy /> : <Terms />}
+            </div>
+
+            <div className={styles.modalFooter}>
+              <button
+                type="button"
+                className={styles.modalCancelBtn}
+                onClick={() => setActivePolicyModal(null)}
+              >
+                {isRtl ? "إغلاق" : "Close"}
+              </button>
+              {activePolicyModal === "terms" && (
+                <button
+                  type="button"
+                  className={styles.modalSaveBtn}
+                  onClick={() => {
+                    setTermsAccepted(true);
+                    if (fieldErrors.terms) {
+                      setFieldErrors((prev) => ({ ...prev, terms: undefined }));
+                    }
+                    setActivePolicyModal(null);
+                  }}
+                >
+                  {isRtl ? "موافقة وإغلاق" : "Accept & Close"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Available Offers Modal */}
+      {showCouponModal && isPromoUnlocked && (
+        <div className={styles.modalBackdrop} onClick={() => setShowCouponModal(false)}>
+          <div className={styles.modalSheet} onClick={(e) => e.stopPropagation()}>
+            <div className={styles.modalHeader}>
+              <h3 className={styles.modalTitle}>
+                {isRtl ? "العروض المتاحة" : "Available offers"}
+              </h3>
+              <button
+                type="button"
+                className={styles.modalCloseBtn}
+                aria-label={isRtl ? "إغلاق" : "Close"}
+                onClick={() => setShowCouponModal(false)}
+              >
+                <CloseIcon />
+              </button>
+            </div>
+
+            {couponLoading ? (
+              <div className="coupon-loading">{isRtl ? "جاري التحميل..." : "Loading..."}</div>
+            ) : coupons.length === 0 ? (
+              <div className="coupon-empty">
+                {isRtl ? "لا توجد كوبونات متاحة." : "No coupons available."}
+              </div>
+            ) : (
+              <div className="coupon-body" style={{ padding: 0 }}>
                 {coupons.map((c, idx) => {
                   const expired = isExpired(c.end_date);
-                  return ( 
-                    <div key={c.id || `coupon-${idx}`} className={`coupon-ticket ${ expired ? "expired" : "" }`} >
+                  const itemKey = c.id || `coupon-${idx}`;
+                  return (
+                    <div key={itemKey} className={`coupon-ticket ${expired ? "expired" : ""}`}>
                       <div className="coupon-left">
-                        <div className="coupon-title"> {c.title || "Special Offer"} </div>
-                        <div className="coupon-desc"> <h5> {c.description || (c.coupon_type === "percent" ? `${c.value}% OFF` : `AED${c.value} OFF`)} </h5> </div>
-                        <div className="coupon-validity"> {expired ? `Expired: ${c.end_date?.slice(0, 10)}` : `Valid until: ${c.end_date?.slice(0, 10)}`}</div>
-                      </div>
-                      <div className="coupon-right"> 
-                        <div className={`coupon-code-box ${copiedId === (c.id || `coupon-${idx}`) ? "copied" : "" }`} onClick={() => !expired && handleCopy(c.code, c.id || `coupon-${idx}`)}>
-                          <span className="coupon-code"> {c.code} </span>
+                        <div className="coupon-title">{c.title || "Offer"}</div>
+                        <div className="coupon-desc">
+                          {c.description ||
+                            (c.coupon_type === "percent"
+                              ? `${c.value}% off`
+                              : `AED ${c.value} off`)}
                         </div>
-                        {!expired && ( 
-                          <button className={`apply-btn ${copiedId === (c.id || `coupon-${idx}`) ? "applied" : "" }`} onClick={() => handleSelectCoupon(c.code, c.id || `coupon-${idx}` )}>
-                            {copiedId === (c.id || `coupon-${idx}`) ? "Copied!" : "Click to Copy"} 
+                        <div className="coupon-validity" style={{ fontSize: "11px", color: "#888" }}>
+                          {expired
+                            ? `Expired ${c.end_date?.slice(0, 10)}`
+                            : `Valid until ${c.end_date?.slice(0, 10)}`}
+                        </div>
+                      </div>
+                      <div className="coupon-right">
+                        <div
+                          className={`coupon-code-box ${copiedId === itemKey ? "copied" : ""}`}
+                          onClick={() => !expired && handleCopy(c.code, itemKey)}
+                        >
+                          <span className="coupon-code">{c.code}</span>
+                        </div>
+                        {!expired ? (
+                          <button
+                            type="button"
+                            className={`apply-btn ${copiedId === itemKey ? "applied" : ""}`}
+                            onClick={() => handleSelectCoupon(c.code, itemKey)}
+                          >
+                            {copiedId === itemKey
+                              ? isRtl
+                                ? "تم الاختيار"
+                                : "Selected"
+                              : isRtl
+                              ? "استخدام"
+                              : "Use code"}
                           </button>
+                        ) : (
+                          <div className="coupon-expired-badge">Expired</div>
                         )}
-                        {expired && ( <div className="coupon-expired-badge"> Expired </div> )}
                       </div>
                     </div>
                   );
@@ -2057,102 +4592,6 @@ export default function Checkout() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }
-
-
-// All Comments
-
-
-
-  // ✅ [CHANGED] - Use the new API to fetch active coupons
-  // useEffect(() => {
-  //   // Helper function to map new API response to the structure your app uses
-  //   const transformCouponData = (apiCoupons) => {
-  //     if (!Array.isArray(apiCoupons)) return [];
-  //     return apiCoupons.map((coupon) => ({
-  //       id: coupon.couponCode, // Assuming couponCode is unique
-  //       code: coupon.couponCode,
-  //       title: coupon.promotionName,
-  //       description: `Get ${coupon.value}${coupon.baseOn === "Percent" ? "%" : " AED"} off`,
-  //       value: coupon.value,
-  //       coupon_type: coupon.baseOn.toLowerCase(), // 'percent' or 'amount'
-  //       type: "customer", // Assuming all coupons from this API are customer-level
-  //       end_date: coupon.validTo,
-  //       start_date: coupon.registrationDate,
-  //     }));
-  //   };
-
-  //   const fetchCoupons = async () => {
-  //     const { email, mobile } = formData.billingAddress;
-
-  //     // Only fetch if email and a valid mobile number are available
-  //     if (!email || !/^\d{10}$/.test(mobile)) {
-  //       setCoupons([]);
-  //       return;
-  //     }
-
-  //     setCouponLoading(true);
-  //     try {
-  //       const apiUrl = `${process.env.NEXT_PUBLIC_SMARTVIEW_API_URL}Coupon/ActiveCoupons?salesType=EComm&company=UAE&mobileNo=${mobile}&email=${email}`;
-  //       const response = await fetch(apiUrl);
-  //       if (!response.ok) {
-  //         throw new Error(`HTTP error! Status: ${response.status}`);
-  //       }
-  //       const data = await response.json();
-  //       // console.log(data, "data")
-  //       console.log(response, "response")
-
-  //       const transformedData = transformCouponData(data);
-  //       console.log(transformedData, "transformCouponData")
-  //       setCoupons(transformedData);
-  //       // This context might not be needed anymore, but keeping for compatibility
-  //       setCouponDataContext(transformedData);
-  //       console.log("Setttttt Coupons",coupons);
-        
-  //     } catch (err) {
-  //       console.error("Failed to fetch coupons:", err);
-  //       setCoupons([]);
-  //     } finally {
-  //       setCouponLoading(false);
-  //     }
-  //   };
-
-  //   fetchCoupons();
-  //   // This effect runs when user details change in the form
-  // }, [formData.billingAddress.email, formData.billingAddress.mobile]);
- // ✅ [FINAL VERSION] - Use the new API to fetch active coupons
-
-
-    // if (
-    //   elm?.coupon &&
-    //   Object.keys(elm.coupon).length !== 0 &&
-    //   couponData &&
-    //   couponCode &&
-    //   elm.coupon[couponCode.toLowerCase()]?.code ===
-    //     couponData.code.toLowerCase() &&
-    //   new Date(current_date_time) >=
-    //     new Date(elm.coupon[couponCode.toLowerCase()]?.start_date) &&
-    //   new Date(current_date_time) <=
-    //     new Date(elm.coupon[couponCode.toLowerCase()]?.end_date) &&
-    //   !promotionsContext.some((promo) =>
-    //     promo.buy_products.some((item) => item.product_id === elm.product_id)
-    //   ) &&
-    //   !elm.discount
-    // ) {
-    //   itemPrice =
-    //     elm.price - (elm.price / 100) * elm.coupon[couponCode.toLowerCase()].value;
-    //   return (
-    //     <td>
-    //       <span className="money price price-sale">
-    //         {currency.symbol}
-    //         {(itemPrice * elm.quantity).toFixed(2)}
-    //       </span>
-    //       <span className="money price price-old">
-    //         {currency.symbol}
-    //         {(elm.price * elm.quantity).toFixed(2)}
-    //       </span>
-    //     </td>
-    //   );
-    // }

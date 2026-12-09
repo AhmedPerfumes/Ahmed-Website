@@ -4,6 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setAccessToken as storeAccessToken, setAuthTokens } from "@/lib/apiClient";
+import {
+  sendOtpRequest,
+  verifyOtpRequest,
+  getOtpSentChannelLabel,
+} from "@/lib/otpClient";
 
 export default function VerifyOTP() {
   const router = useRouter();
@@ -11,6 +16,7 @@ export default function VerifyOTP() {
   const [step, setStep] = useState(1);
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
+  const [otpChannel, setOtpChannel] = useState("whatsapp");
   const [accessToken, setAccessToken] = useState(null);
 
   const [loading, setLoading] = useState(false);
@@ -48,7 +54,25 @@ export default function VerifyOTP() {
     }, 1000);
   };
 
-  const handleSendOTP = async (e) => {
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const qMobile = params.get("mobile");
+      const qSent = params.get("sent");
+      const qChannel = params.get("channel");
+      if (qMobile && /^05\d{8}$/.test(qMobile)) {
+        setMobile(qMobile);
+        if (qSent === "1") {
+          setOtpChannel(qChannel || "whatsapp");
+          setStep(2);
+        }
+      }
+    } catch {
+      // ignore URL parse errors
+    }
+  }, []);
+
+  const handleSendOTP = async (e, channel = "whatsapp", isResend = false) => {
     if (e?.preventDefault) e.preventDefault();
     setError(null);
     setMessage(null);
@@ -60,20 +84,24 @@ export default function VerifyOTP() {
 
     setLoading(true);
     try {
-      const res = await fetch(`${baseUrl}api/sendOTP`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile: mobile.trim(), flag: "signup" }),
+      const result = await sendOtpRequest({
+        mobile: mobile.trim(),
+        flag: "signup",
+        channel,
       });
-      const data = await res.json();
 
-      if (res.ok && data.message?.toLowerCase().includes("otp sent")) {
-        setMessage(data.message);
+      if (result.sent) {
+        setOtpChannel(result.channel);
+        setMessage(result.message);
         setStep(2);
         bumpStepKey();
-        startResendTimer();
+        if (isResend) {
+          startResendTimer();
+        } else {
+          setResendTimer(0);
+        }
       } else {
-        setError(data.message || "Failed to send OTP.");
+        setError(result.message || "Failed to send OTP.");
       }
     } catch {
       setError("Something went wrong. Please try again.");
@@ -93,14 +121,10 @@ export default function VerifyOTP() {
       formData.append("mobile", mobile.trim());
       formData.append("flag", "signup");
 
-      const res = await fetch(`${baseUrl}api/verifyOTP`, {
-        method: "POST",
-        body: formData,
-      });
+      const result = await verifyOtpRequest(formData);
+      const { data } = result;
 
-      const data = await res.json();
-
-      if (res.ok && (data.message?.toLowerCase().includes("customer") || data.message?.toLowerCase().includes("verified") || data.access_token)) {
+      if (result.verified) {
         setAccessToken(data.access_token || null);
         setMessage(data.message || "OTP Verified Successfully");
         setShowOtpSuccessIcon(true);
@@ -112,19 +136,17 @@ export default function VerifyOTP() {
           router.push("/account_dashboard");
         }, 1500);
       } else {
-        setError(data.message || "Invalid OTP or mobile number.");
+        setError(result.message || "Invalid OTP or mobile number.");
       }
-    } catch (error) {
+    } catch {
       setError("Something went wrong. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleResendOTP = async () => {
-    await handleSendOTP();
-    setStep(2);
-    bumpStepKey();
+  const handleResendOTP = async (channel = "sms") => {
+    await handleSendOTP(null, channel, true);
   };
 
   return (
@@ -151,7 +173,7 @@ export default function VerifyOTP() {
 
       <div key={stepKey} className="step-fade">
         {step === 1 && (
-          <form onSubmit={handleSendOTP}>
+          <form onSubmit={(e) => handleSendOTP(e, "whatsapp", false)}>
             <div className="form-floating mb-3">
               <input
                 ref={mobileRef}
@@ -173,11 +195,12 @@ export default function VerifyOTP() {
 
         {step === 2 && (
           <form onSubmit={handleVerifyOTP}>
-            <div className="form-floating mb-3">
+            <div className="form-floating mb-2">
               <input
                 ref={otpRef}
                 name="otp"
                 type="text"
+                inputMode="numeric"
                 className="form-control form-control_gray"
                 placeholder="Enter OTP"
                 value={otp}
@@ -187,12 +210,55 @@ export default function VerifyOTP() {
               <label>Enter OTP *</label>
             </div>
 
+            <div className="mb-3" style={{ fontSize: "0.85rem", color: "#555" }}>
+              <div>{getOtpSentChannelLabel(otpChannel, "en")}</div>
+              <div className="mt-1">
+                {resendTimer > 0 ? (
+                  <small className="text-muted">Resend available in {resendTimer}s</small>
+                ) : (
+                  <span className="d-inline-flex flex-wrap align-items-center gap-2">
+                    <span className="text-muted">Didn&apos;t receive it?</span>
+                    {otpChannel !== "whatsapp" && (
+                      <button
+                        type="button"
+                        className="btn btn-link p-0"
+                        style={{ fontSize: "0.85rem" }}
+                        onClick={() => handleResendOTP("whatsapp")}
+                        disabled={loading}
+                      >
+                        Send on WhatsApp
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-link p-0"
+                      style={{ fontSize: "0.85rem" }}
+                      onClick={() => handleResendOTP("sms")}
+                      disabled={loading}
+                    >
+                      Send via SMS
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-link p-0"
+                      style={{ fontSize: "0.85rem" }}
+                      onClick={() => handleResendOTP("both")}
+                      disabled={loading}
+                    >
+                      Send on both
+                    </button>
+                  </span>
+                )}
+              </div>
+            </div>
+
             <div className="d-flex gap-2">
               <button
                 type="button"
                 className="btn btn-secondary w-50"
                 onClick={() => {
                   setStep(1);
+                  setResendTimer(0);
                   bumpStepKey();
                 }}
                 disabled={loading}
@@ -202,21 +268,6 @@ export default function VerifyOTP() {
               <button type="submit" className="btn btn-primary w-50" disabled={loading}>
                 {loading ? "Verifying..." : "Verify OTP"}
               </button>
-            </div>
-
-            <div className="text-center mt-3">
-              {resendTimer > 0 ? (
-                <small className="text-muted">Resend OTP in {resendTimer}s</small>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn-link p-0"
-                  onClick={handleResendOTP}
-                  disabled={loading}
-                >
-                  Resend OTP
-                </button>
-              )}
             </div>
           </form>
         )}

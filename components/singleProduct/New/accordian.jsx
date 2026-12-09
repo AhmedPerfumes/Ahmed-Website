@@ -13,7 +13,7 @@ import { Navigation, Pagination, A11y, Autoplay } from "swiper/modules";
 import "swiper/css";
 import "swiper/css/navigation";
 import "swiper/css/pagination";
-import CompleteOrderSlider from "./CompleteOrderSlider";
+// import CompleteOrderSlider from "./CompleteOrderSlider";
 
 
 // In your ProductAccordion.js file
@@ -92,9 +92,8 @@ const AccordionItem = ({ title, id, defaultOpen = false, children }) => {
         <div className="accordion-item">
             <h2 className="accordion-header" id={`heading${id}`}>
                 <button
-                    className={`accordion-button fw-semibold accordion-btn-custom ${
-                        !defaultOpen && "collapsed"
-                    }`}
+                    className={`accordion-button fw-semibold accordion-btn-custom ${!defaultOpen && "collapsed"
+                        }`}
                     type="button"
                     data-bs-toggle="collapse"
                     data-bs-target={`#collapse${id}`}
@@ -106,9 +105,8 @@ const AccordionItem = ({ title, id, defaultOpen = false, children }) => {
             </h2>
             <div
                 id={`collapse${id}`}
-                className={`accordion-collapse collapse ${
-                    defaultOpen && "show"
-                }`}
+                className={`accordion-collapse collapse ${defaultOpen && "show"
+                    }`}
                 aria-labelledby={`heading${id}`}
                 data-bs-parent="#productAccordion"
             >
@@ -290,9 +288,9 @@ const ProductAccordion = ({ product }) => {
     //     dropper: "Dropper",
     //     other: "Other",
     // };
-    
+
     // Logic to calculate collection savings
-    
+
     const productOverviewData = [
         {
             head: t("overview.sizeVolume"),
@@ -333,7 +331,7 @@ const ProductAccordion = ({ product }) => {
             } else {
                 typeLabel = t(`${noteType}Notes`);
             }
-             const imagePath = product[`${noteType}_note_image`];
+            const imagePath = product[`${noteType}_note_image`];
 
             const noteObj = {
                 id: noteType,
@@ -341,9 +339,9 @@ const ProductAccordion = ({ product }) => {
                 description: product[noteKey],
                 description_long:
                     product[
-                        locale === "ar"
-                            ? `${noteType}_note_description_ar`
-                            : `${noteType}_note_description`
+                    locale === "ar"
+                        ? `${noteType}_note_description_ar`
+                        : `${noteType}_note_description`
                     ],
             };
 
@@ -416,88 +414,88 @@ const ProductAccordion = ({ product }) => {
     return (
         <div className="accordion" id="productAccordion" style={{ fontFamily: "'Kanit-Regular', sans-serif" }}>
 
-        {product.is_collection == 1 && product.collection_items?.length > 0 && (
-        <AccordionItem title={t('accordion.whatIsIncluded')} id="Zero" defaultOpen={true}>
-            <Swiper
-            modules={[Navigation, Pagination, A11y, Autoplay]}
-            className="collection-swiper"
-            // 2 on one “page”
-            slidesPerView={2}
-            slidesPerGroup={2}
-            spaceBetween={16}
-            autoplay={{
-                delay: 2000,
-                disableOnInteraction: true,
-            }}
-            speed={1000}
-            pagination={{ clickable: true }}
-            breakpoints={{
-                0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 12 },
-                640: { slidesPerView: 2, slidesPerGroup: 2, spaceBetween: 16 },
-            }}
-            // Support RTL for Arabic automatically
-            dir={locale === "ar" ? "rtl" : "ltr"}
-            
-            >
-            {product.collection_items.map((item, idx) => {
-                const isProduct = item.child_product_id;
-                const itemName = isProduct ? (locale === 'ar' ? he.decode(item.name_ar) : he.decode(item.name)) : item.custom_item_name;
-                const itemImage = isProduct && item.images ? JSON.parse(item.images)[0] : null;
-                const itemSlug = (item.slug || (item.name && item.name.toLowerCase().replace(/ /g, '-')));
+            {product.is_collection == 1 && product.collection_items?.length > 0 && (
+                <AccordionItem title={t('accordion.whatIsIncluded')} id="Zero" defaultOpen={true}>
+                    <Swiper
+                        modules={[Navigation, Pagination, A11y, Autoplay]}
+                        className="collection-swiper"
+                        // 2 on one “page”
+                        slidesPerView={2}
+                        slidesPerGroup={2}
+                        spaceBetween={16}
+                        autoplay={{
+                            delay: 2000,
+                            disableOnInteraction: true,
+                        }}
+                        speed={1000}
+                        pagination={{ clickable: true }}
+                        breakpoints={{
+                            0: { slidesPerView: 1, slidesPerGroup: 1, spaceBetween: 12 },
+                            640: { slidesPerView: 2, slidesPerGroup: 2, spaceBetween: 16 },
+                        }}
+                        // Support RTL for Arabic automatically
+                        dir={locale === "ar" ? "rtl" : "ltr"}
 
-                const cardContent = (
-                <>
-                    <div className="collection-card-image-wrapper">
-                    {isProduct && itemImage ? (
-                        <Image
-                        src={`${process.env.NEXT_PUBLIC_API_URL}storage/${itemImage}`}
-                        alt={itemName || ""}
-                        className="collection-card-image"
-                        height={150}
-                        width={150}
-                        />
-                    ) : (
-                        <div className="collection-card-image-wrapper">
-                        <Image
-                            src="/assets/images/general_product.png"
-                            alt={itemName || ""}
-                            className="collection-card-image"
-                            height={150}
-                            width={150}
-                        />
-                        </div>
-                    )}
-                    </div>
-                    <div className="collection-card-details">
-                    <div className="collection-card-name">{itemName}</div>
-                    {/* <div className="collection-card-quantity">
+                    >
+                        {product.collection_items.map((item, idx) => {
+                            const isProduct = item.child_product_id;
+                            const itemName = isProduct ? (locale === 'ar' ? he.decode(item.name_ar) : he.decode(item.name)) : item.custom_item_name;
+                            const itemImage = isProduct && item.images ? JSON.parse(item.images)[0] : null;
+                            const itemSlug = (item.slug || (item.name && item.name.toLowerCase().replace(/ /g, '-')));
+
+                            const cardContent = (
+                                <>
+                                    <div className="collection-card-image-wrapper">
+                                        {isProduct && itemImage ? (
+                                            <Image
+                                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${itemImage}`}
+                                                alt={itemName || ""}
+                                                className="collection-card-image"
+                                                height={150}
+                                                width={150}
+                                            />
+                                        ) : (
+                                            <div className="collection-card-image-wrapper">
+                                                <Image
+                                                    src="/assets/images/general_product.png"
+                                                    alt={itemName || ""}
+                                                    className="collection-card-image"
+                                                    height={150}
+                                                    width={150}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                    <div className="collection-card-details">
+                                        <div className="collection-card-name">{itemName}</div>
+                                        {/* <div className="collection-card-quantity">
                         {isProduct ? renderPrice(item, currency) : `Quantity: ${item.quantity}`}
                     </div> */}
-                    </div>
-                </>
-                );
+                                    </div>
+                                </>
+                            );
 
-                return (
-                <SwiperSlide key={idx}>
-                    {isProduct ? (
-                    // <Link
-                    //     href={`/shop/${item.category}/${item.subcategory}/${itemSlug}`}
-                    //     className="collection-card product-link"
-                    //     onClick={() => setShowLoader(true)}
-                    // >
-                    // </Link>
-                    <div className="collection-card product-link"> {cardContent} </div>
-                    ) : (
-                    <div className="collection-card">{cardContent}</div>
-                    )}
-                </SwiperSlide>
-                );
-            })}
-            </Swiper>
+                            return (
+                                <SwiperSlide key={idx}>
+                                    {isProduct ? (
+                                        // <Link
+                                        //     href={`/shop/${item.category}/${item.subcategory}/${itemSlug}`}
+                                        //     className="collection-card product-link"
+                                        //     onClick={() => setShowLoader(true)}
+                                        // >
+                                        // </Link>
+                                        <div className="collection-card product-link"> {cardContent} </div>
+                                    ) : (
+                                        <div className="collection-card">{cardContent}</div>
+                                    )}
+                                </SwiperSlide>
+                            );
+                        })}
+                    </Swiper>
 
-            <CollectionSummary product={product} currency={currency} />
-        </AccordionItem>
-        )}
+                    <CollectionSummary product={product} currency={currency} />
+                </AccordionItem>
+            )}
 
 
             {/* --- Fragrance Profile --- */}
@@ -505,7 +503,7 @@ const ProductAccordion = ({ product }) => {
                 <AccordionItem
                     title={t("accordion.fragranceProfile")}
                     id="Two"
-                    // defaultOpen={true}
+                // defaultOpen={true}
                 >
                     {/* Conditionally render the Scent Journey only if notesData exists */}
                     {notesData?.length > 0 && (
@@ -708,7 +706,7 @@ const ProductAccordion = ({ product }) => {
             </AccordionItem>
 
             {/* --- Complete Your Order With --- */}
-            <CompleteOrderSlider products={product?.complete_order_products} />
+            {/* <CompleteOrderSlider products={product?.complete_order_products} /> */}
             {showLoader && (
                 <div className="loader-overlay">
                     <div className="loader-spinner"></div>

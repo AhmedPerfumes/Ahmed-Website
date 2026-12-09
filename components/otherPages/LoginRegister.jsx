@@ -6,6 +6,12 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { useUser } from "@/context/UserContext";
 import { setAuthTokens, setAccessToken } from "@/lib/apiClient";
+import {
+  signupOtpRequest,
+  sendOtpRequest,
+  verifyOtpRequest,
+  getOtpSentChannelLabel,
+} from "@/lib/otpClient";
 
 export default function LoginRegister() {
   const locale = useLocale();
@@ -19,6 +25,8 @@ export default function LoginRegister() {
 
   const [registerStep, setRegisterStep] = useState(1);
   const [otp, setOtp] = useState("");
+  const [otpChannel, setOtpChannel] = useState("whatsapp");
+  const [resendTimer, setResendTimer] = useState(0);
   const [customerId, setCustomerId] = useState(null);
 
   const [regName, setRegName] = useState("");
@@ -98,6 +106,14 @@ export default function LoginRegister() {
     }
   };
 
+  useEffect(() => {
+    if (resendTimer <= 0) return;
+    const t = setInterval(() => {
+      setResendTimer((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [resendTimer]);
+
   // ----------- REGISTER ------------
   async function onRegister(event) {
     event.preventDefault();
@@ -124,26 +140,50 @@ export default function LoginRegister() {
       formData.append("mobile", regMobile);
       formData.append("password", regPassword);
       formData.append("voucher", decodedCoupon);
+      formData.append("channel", "whatsapp");
       // formData.append("is_voucher_claim", decodedCoupon ? "1" : "0");
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/signup`, {
-        method: "POST",
-        body: formData,
-      });
+      const result = await signupOtpRequest(formData, "whatsapp");
 
-      if (!response.ok) throw new Error("Failed to submit registration");
+      if (!result.ok) throw new Error("Failed to submit registration");
 
-      const data = await response.json();
-
-      if (!data.message.startsWith("OTP")) {
-        setError(data.message);
+      if (!result.sent) {
+        setError(result.message);
       } else {
-        setSuccess(data.message);
-        setCustomerId(data?.data?.id || null);
+        setSuccess(result.message);
+        setOtpChannel(result.channel);
+        setResendTimer(0);
+        setCustomerId(result.data?.data?.id || null);
         setRegisterStep(2);
       }
     } catch (error) {
       setError(error.message);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleResendRegisterOtp(channel = "sms") {
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const result = await sendOtpRequest({
+        mobile: regMobile.trim(),
+        flag: "signup",
+        channel,
+      });
+
+      if (result.sent) {
+        setOtpChannel(result.channel);
+        setSuccess(result.message);
+        setResendTimer(60);
+      } else {
+        setError(result.message || "Failed to send OTP.");
+      }
+    } catch {
+      setError("Failed to send OTP. Please try again.");
     } finally {
       setIsLoading(false);
     }
@@ -168,16 +208,11 @@ export default function LoginRegister() {
         is_voucher_claim: decodedCoupon ? 1 : 0,
       };
 
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/verifyOTP`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const result = await verifyOtpRequest(payload);
+      const { data } = result;
 
-      const data = await response.json();
-
-      if (!data.message?.toLowerCase().includes("customer")) {
-        setError(data.message || "Invalid OTP");
+      if (!result.verified || !data?.message?.toLowerCase().includes("customer")) {
+        setError(result.message || "Invalid OTP");
       } else {
         setSuccess("Account verified successfully.");
         setAuthTokens({ access_token: data.access_token, refresh_token: data.refresh_token });
@@ -351,8 +386,8 @@ export default function LoginRegister() {
           {registerStep === 1 && (
             <form onSubmit={onRegister} className="needs-validation">
               <div className="form-floating mb-3">
-                <input name="name" type="text" className="form-control form-control_gray" placeholder="User Name" value={regName} onChange={(e) => setRegName(e.target.value)} required />
-                <label>User Name</label>
+                <input name="name" type="text" className="form-control form-control_gray" placeholder="Full Name" value={regName} onChange={(e) => setRegName(e.target.value)} required />
+                <label>Full Name</label>
               </div>
 
               <div className="form-floating mb-3">
@@ -382,13 +417,55 @@ export default function LoginRegister() {
 
           {registerStep === 2 && (
             <form onSubmit={onVerifyOtp}>
-              <div className="form-floating mb-3">
-                <input name="otp" type="text" className="form-control form-control_gray" placeholder="Enter OTP" value={otp} onChange={(e) => setOtp(e.target.value)} required />
+              <div className="form-floating mb-2">
+                <input name="otp" type="text" inputMode="numeric" className="form-control form-control_gray" placeholder="Enter OTP" value={otp} onChange={(e) => setOtp(e.target.value)} required />
                 <label>Enter OTP *</label>
               </div>
 
+              <div className="mb-3" style={{ fontSize: "0.85rem", color: "#555" }}>
+                <div>{getOtpSentChannelLabel(otpChannel, "en")}</div>
+                <div className="mt-1">
+                  {resendTimer > 0 ? (
+                    <span className="text-muted">Resend available in {resendTimer}s</span>
+                  ) : (
+                    <span className="d-inline-flex flex-wrap align-items-center gap-2">
+                      <span className="text-muted">Didn&apos;t receive it?</span>
+                      {otpChannel !== "whatsapp" && (
+                        <button
+                          type="button"
+                          className="btn btn-link p-0"
+                          style={{ fontSize: "0.85rem" }}
+                          disabled={isLoading}
+                          onClick={() => handleResendRegisterOtp("whatsapp")}
+                        >
+                          Send on WhatsApp
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-link p-0"
+                        style={{ fontSize: "0.85rem" }}
+                        disabled={isLoading}
+                        onClick={() => handleResendRegisterOtp("sms")}
+                      >
+                        Send via SMS
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-link p-0"
+                        style={{ fontSize: "0.85rem" }}
+                        disabled={isLoading}
+                        onClick={() => handleResendRegisterOtp("both")}
+                      >
+                        Send on both
+                      </button>
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="d-flex gap-2">
-                <button type="button" className="btn btn-secondary text-white w-50" onClick={() => setRegisterStep(1)} disabled={isLoading}>
+                <button type="button" className="btn btn-secondary text-white w-50" onClick={() => { setRegisterStep(1); setResendTimer(0); }} disabled={isLoading}>
                   Change Mobile
                 </button>
                 <button type="submit" className="btn btn-primary w-50" disabled={isLoading || !otp.trim()}>

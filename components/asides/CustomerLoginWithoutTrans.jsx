@@ -4,6 +4,7 @@ import { closeModalUserlogin } from "@/utlis/aside";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { setAccessToken, setAuthTokens } from '@/lib/apiClient';
+import { signupOtpRequest } from '@/lib/otpClient';
 // import { useRouter } from 'next/navigation';
 // import { useLocale } from "next-intl";
 
@@ -53,24 +54,20 @@ export default function CustomerLogin() {
  
     try {
       const formData = new FormData(event.currentTarget)
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/signup`, {
-        method: 'POST',
-        body: formData,
-      })
+      const result = await signupOtpRequest(formData, 'whatsapp');
  
-      if (!response.ok) {
+      if (!result.ok) {
         throw new Error('Failed to submit the data. Please try again.');
       }
  
-      // Handle response if necessary
-      const data = await response.json();
-      if(data.message.split(' ')[0] != 'OTP') {
-        setError(data.message);
+      if(!result.sent) {
+        setError(result.message);
         setSuccess(null);
       } else {
-        setSuccess(data.message);
+        setSuccess(result.message);
         setError(null);
-        setTimeout(() => window.location.href=`/en/verify-otp`, 1000);
+        const usedChannel = encodeURIComponent(result.channel || 'whatsapp');
+        setTimeout(() => window.location.href=`/en/verify-otp?mobile=${encodeURIComponent(mobile)}&sent=1&channel=${usedChannel}`, 1000);
       }
       // console.log(data);
     } catch (error) {

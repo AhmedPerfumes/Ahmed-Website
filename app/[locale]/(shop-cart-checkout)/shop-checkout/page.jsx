@@ -3,29 +3,33 @@ import Header14 from "@/components/headers/Header14";
 import Checkout from "@/components/shopCartandCheckout/Checkout";
 import ChectoutSteps from "@/components/shopCartandCheckout/ChectoutSteps";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
-
 import React from "react";
 
 export const metadata = {
-  title: "Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
-  description: "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
+  title: "Checkout | Ahmed Al Maghribi Perfumes",
+  description: "Checkout - Ahmed Al Maghribi Perfumes.",
   icons: {
-      icon: "/assets/images/ahmed-favicon.png",
+    icon: "/assets/images/ahmed-favicon.png",
   },
 };
 
-export default function () {
+export default function ShopCheckoutPage({ params }) {
+  const locale = params?.locale || "en";
+  const isRtl = locale === "ar";
+
   return (
     <>
       <Header14 />
-      <main>
-        <div className="mb-3 pb-3 mb-lg-4 pb-lg-4"></div>
-        <section className="shop-checkout container mb-5 pb-5">
-          <div className="page-title-block">
-            <p className="page-title-block__eyebrow">Secure Checkout</p>
-            <h2 className="page-title">Complete Your Order</h2>
-          </div>
-          <ChectoutSteps />
+      <main className="checkout-page-surface" dir={isRtl ? "rtl" : "ltr"}>
+        <div className="checkout-header-spacer" />
+        <section className="shop-checkout container checkout-shell">
+          <header className="checkout-hero">
+            <h1 className="page-title">{isRtl ? "إتمام الطلب" : "Checkout"}</h1>
+            <div className="checkout-hero__steps">
+              <ChectoutSteps />
+            </div>
+          </header>
+
           <Checkout />
         </section>
       </main>
@@ -34,7 +38,7 @@ export default function () {
       </section>
       <section className="d-sm-block d-md-none bg-dark pt-5">
         <div className="MobileFooter">
-          <MobileFooter2/>
+          <MobileFooter2 />
         </div>
       </section>
     </>

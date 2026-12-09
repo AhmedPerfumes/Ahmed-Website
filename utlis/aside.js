@@ -10,17 +10,22 @@ export const closeModalShopFilter = () => {
   pageOverlay.classList.remove("page-overlay_visible");
   shopFilter.classList.remove("aside_visible");
 };
-export const openModalUserlogin = () => {
+export const openModalUserlogin = (view = "login") => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent("open-user-aside", { detail: { view } })
+    );
+  }
   const pageOverlay = document.getElementById("pageOverlay");
-  const shopFilter = document.getElementById("userAside");
-  pageOverlay.classList.add("page-overlay_visible");
-  shopFilter.classList.add("aside_visible");
+  const userAside = document.getElementById("userAside");
+  if (pageOverlay) pageOverlay.classList.add("page-overlay_visible");
+  if (userAside) userAside.classList.add("aside_visible");
 };
 export const closeModalUserlogin = () => {
   const pageOverlay = document.getElementById("pageOverlay");
-  const shopFilter = document.getElementById("userAside");
-  pageOverlay.classList.remove("page-overlay_visible");
-  shopFilter.classList.remove("aside_visible");
+  const userAside = document.getElementById("userAside");
+  if (pageOverlay) pageOverlay.classList.remove("page-overlay_visible");
+  if (userAside) userAside.classList.remove("aside_visible");
 };
 export const openModalProductDescription = () => {
   const pageOverlay = document.getElementById("pageOverlay");

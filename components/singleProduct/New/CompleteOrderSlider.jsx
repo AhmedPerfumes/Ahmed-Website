@@ -1,26 +1,22 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Swiper, SwiperSlide } from "swiper/react";
-import { Navigation } from "swiper/modules";
 import "swiper/css";
-import "swiper/css/navigation";
 import { useContextElement } from "@/context/Context";
 import { useMenu } from "@/context/MenuContext";
-import { useLocale, useTranslations } from "next-intl";
-import { renderPrice } from "@/utlis/priceRenderer";
+import { useLocale } from "next-intl";
 import LabelIcon from "@/components/labels/LabelIcon";
 import he from "he";
-import { motion, AnimatePresence } from "framer-motion";
 import toast from "react-hot-toast";
-
-const MAX_QTY_PER_PRODUCT = 5;
+import styles from "./CompleteOrderSlider.module.css";
 
 export default function CompleteOrderSlider({ products: propProducts }) {
-  const router = useRouter();
+  const [previewItem, setPreviewItem] = useState(null);
+  const [swiperRef, setSwiperRef] = useState(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
 
   const uniqueProducts = (items) => {
     if (!Array.isArray(items)) return [];
@@ -35,52 +31,47 @@ export default function CompleteOrderSlider({ products: propProducts }) {
 
   const [products, setProducts] = useState(uniqueProducts(propProducts));
   const [isLoading, setIsLoading] = useState(!propProducts || propProducts.length === 0);
-  const { cartProducts, setCartProducts, addProductToCart, removeProduct, isAddedToCartProducts } = useContextElement();
+  const {
+    cartProducts,
+    setCartProducts,
+    addProductToCart,
+    removeProduct,
+    isAddedToCartProducts,
+  } = useContextElement();
   const { currency } = useMenu();
   const locale = useLocale();
-  const t = useTranslations();
+  const isRtl = locale === "ar";
 
-  const cleanSlug = (s = "") =>
-    String(s || "")
-      .replace(/&amp;/g, "")
-      .replace(/[^\w\s-]/g, "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .split(" ")
-      .join("-")
-      .toLowerCase();
+  const syncNavState = useCallback((sw) => {
+    if (!sw) return;
+    setCanPrev(!sw.isBeginning);
+    setCanNext(!sw.isEnd);
+  }, []);
 
-  const getSubcategorySlug = (category, subcategory) => {
-    if (subcategory) {
-      const subName = typeof subcategory === "string" ? subcategory : subcategory?.subcategory_name;
-      if (subName) return cleanSlug(subName);
+  useEffect(() => {
+    if (swiperRef) {
+      swiperRef.update();
+      syncNavState(swiperRef);
     }
-    const cleanCat = cleanSlug(category);
-    if (["gift-sets", "hair-mist", "extrait-de-parfum"].includes(cleanCat)) {
-      return cleanCat;
-    }
-    return "online-exclusive";
-  };
+  }, [products, swiperRef, syncNavState]);
 
-  const getProductHref = (elm) => {
-    const categorySlug = cleanSlug(elm.category_name || "fragrances");
-    const subcategorySlug = getSubcategorySlug(elm.category_name, elm.subcategory);
-    const rawName = elm.original_product_name || elm.product_name || "";
-    const productSlug = cleanSlug(rawName);
-    return `/${locale}/shop/${categorySlug}/${subcategorySlug}/${productSlug}`;
-  };
+  useEffect(() => {
+    if (!previewItem) return;
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setPreviewItem(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [previewItem]);
 
-  const handleCardClick = (e, href) => {
-    if (e.target.closest(".cos-actions") || e.target.closest("button")) {
+  const handleCardClick = (e, elm) => {
+    if (e.target.closest("[data-cos-action]") || e.target.closest("button")) {
       return;
     }
-    if (e.target.closest("a")) {
-      return;
-    }
-    router.push(href);
+    setPreviewItem(elm);
   };
 
-  // Always live-fetch fresh complete-order products on client to bypass any SSR / page cache
+  // Live-fetch fresh complete-order products on client to bypass SSR/page cache
   useEffect(() => {
     let isMounted = true;
 
@@ -113,13 +104,27 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     };
   }, []);
 
-  // Get current cart quantity for a specific product
   const getProductCartQty = (productId) => {
     const item = cartProducts.find((p) => p.product_id === productId && !p.is_gift);
-    return item ? (item.quantity || 1) : 0;
+    return item ? item.quantity || 1 : 0;
   };
 
-  // Toggle item in cart
+  const getStockLimit = (elm) => {
+    const stock = Number(elm?.product_qty ?? 0);
+    return Number.isFinite(stock) && stock > 0 ? stock : 0;
+  };
+
+  const getMaxOrderLimit = (elm) => {
+    const rawMax = Number(elm?.maximum_order_quantity);
+    return Number.isFinite(rawMax) && rawMax > 0 ? rawMax : null;
+  };
+
+  const getProductLimit = (elm) => {
+    const stock = getStockLimit(elm);
+    const maxOrder = getMaxOrderLimit(elm);
+    return maxOrder !== null ? Math.min(stock, maxOrder) : stock;
+  };
+
   const handleToggleProduct = (elm, e) => {
     if (e) e.stopPropagation();
 
@@ -127,17 +132,16 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     if (isAdded) {
       removeProduct(elm.product_id);
     } else {
-      if (elm.product_qty <= 0) return;
+      const stock = getStockLimit(elm);
+      if (stock <= 0) return;
 
-      const stock = Number(elm.product_qty || 999);
-      const rawMax = Number(elm.maximum_order_quantity) || MAX_QTY_PER_PRODUCT;
-      const limit = Math.min(stock, rawMax > 0 ? Math.min(rawMax, MAX_QTY_PER_PRODUCT) : MAX_QTY_PER_PRODUCT);
-
+      const maxOrder = getMaxOrderLimit(elm);
       const formattedItem = {
         ...elm,
         product_id: elm.product_id,
         quantity: 1,
-        maximum_order_quantity: limit,
+        product_qty: stock,
+        maximum_order_quantity: maxOrder,
         is_gift: false,
         category_name: elm.category_name || "Perfumes",
         subcategory_name: elm.subcategory?.subcategory_name || "Oriental Fragrance",
@@ -146,13 +150,12 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     }
   };
 
-  // Update quantity directly for cart items
   const handleUpdateQuantity = (elm, newQty, e) => {
     if (e) e.stopPropagation();
 
-    const stock = Number(elm.product_qty || 999);
-    const rawMax = Number(elm.maximum_order_quantity) || MAX_QTY_PER_PRODUCT;
-    const limit = Math.min(stock, rawMax > 0 ? Math.min(rawMax, MAX_QTY_PER_PRODUCT) : MAX_QTY_PER_PRODUCT);
+    const stock = getStockLimit(elm);
+    const maxOrder = getMaxOrderLimit(elm);
+    const limit = getProductLimit(elm);
 
     if (newQty <= 0) {
       removeProduct(elm.product_id);
@@ -160,10 +163,15 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     }
 
     if (newQty > limit) {
+      const hitStock = newQty > stock;
       toast.error(
-        locale === "ar"
-          ? `الحد الأقصى للكمية لهذا المنتج هو ${limit}`
-          : `Maximum quantity limit for this product is ${limit}`
+        hitStock
+          ? isRtl
+            ? "الكمية المطلوبة تتجاوز المخزون المتاح"
+            : "Requested quantity exceeds available stock"
+          : isRtl
+            ? `الحد الأقصى المسموح به لهذا المنتج هو ${limit}`
+            : `Maximum allowed quantity for this item is ${limit}`
       );
       return;
     }
@@ -172,14 +180,21 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     const index = items.findIndex((p) => p.product_id === elm.product_id && !p.is_gift);
 
     if (index !== -1) {
-      items[index] = { ...items[index], quantity: newQty, maximum_order_quantity: limit, is_gift: false };
+      items[index] = {
+        ...items[index],
+        quantity: newQty,
+        product_qty: stock,
+        maximum_order_quantity: maxOrder,
+        is_gift: false,
+      };
       setCartProducts(items);
     } else {
       const formattedItem = {
         ...elm,
         product_id: elm.product_id,
         quantity: newQty,
-        maximum_order_quantity: limit,
+        product_qty: stock,
+        maximum_order_quantity: maxOrder,
         is_gift: false,
         category_name: elm.category_name || "Perfumes",
         subcategory_name: elm.subcategory?.subcategory_name || "Oriental Fragrance",
@@ -189,80 +204,52 @@ export default function CompleteOrderSlider({ products: propProducts }) {
   };
 
   const renderCardPrice = (elm) => {
-    const isDiscountActive = elm.discount && (elm.discount.discount_type || elm.discount.value);
+    const symbol = currency?.symbol || "AED";
+    const basePrice = Number(elm.price || 0);
+    const isDiscountActive =
+      elm.discount && (elm.discount.discount_type || elm.discount.value);
+
     if (isDiscountActive) {
       const discountVal = Number(elm.discount.value || 0);
       let discountedPrice = elm.discount.final_price;
       if (elm.discount.discount_type === "percent") {
-        discountedPrice = (Number(elm.price) - (Number(elm.price) * discountVal) / 100).toFixed(2);
+        discountedPrice = (basePrice - (basePrice * discountVal) / 100).toFixed(2);
       } else if (elm.discount.discount_type === "amount") {
-        discountedPrice = elm.discount.final_price || (Number(elm.price) - discountVal).toFixed(2);
+        discountedPrice =
+          elm.discount.final_price || Math.max(0, basePrice - discountVal).toFixed(2);
       }
 
       return (
-        <div className="d-flex align-items-baseline justify-content-center gap-1">
-          <span
-            className="text-muted text-decoration-line-through"
-            style={{
-              fontSize: "0.72rem",
-              fontWeight: 500,
-              color: "#8E8880",
-            }}
-          >
-            {Number(elm.price).toFixed(2)} {currency?.symbol || "AED"}
+        <div className={styles.priceRow}>
+          <span className={styles.priceCurrent}>
+            {discountedPrice} {symbol}
           </span>
-          <span
-            className="fw-bold text-dark"
-            style={{
-              fontSize: "0.85rem",
-              color: "#111111",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            {discountedPrice} {currency?.symbol || "AED"}
+          <span className={styles.priceOld}>
+            {basePrice.toFixed(2)} {symbol}
           </span>
         </div>
       );
     }
 
-    if (elm.sale_price && Number(elm.sale_price) > 0 && Number(elm.sale_price) < Number(elm.price)) {
+    if (elm.sale_price && Number(elm.sale_price) > 0 && Number(elm.sale_price) < basePrice) {
       return (
-        <div className="d-flex align-items-baseline justify-content-center gap-1">
-          <span
-            className="text-muted text-decoration-line-through"
-            style={{
-              fontSize: "0.72rem",
-              fontWeight: 500,
-              color: "#8E8880",
-            }}
-          >
-            {Number(elm.price).toFixed(2)} {currency?.symbol || "AED"}
+        <div className={styles.priceRow}>
+          <span className={styles.priceCurrent}>
+            {Number(elm.sale_price).toFixed(2)} {symbol}
           </span>
-          <span
-            className="fw-bold text-dark"
-            style={{
-              fontSize: "0.85rem",
-              color: "#111111",
-              letterSpacing: "-0.01em",
-            }}
-          >
-            {Number(elm.sale_price).toFixed(2)} {currency?.symbol || "AED"}
+          <span className={styles.priceOld}>
+            {basePrice.toFixed(2)} {symbol}
           </span>
         </div>
       );
     }
 
     return (
-      <span
-        className="fw-bold text-dark"
-        style={{
-          fontSize: "0.85rem",
-          color: "#111111",
-          letterSpacing: "-0.01em",
-        }}
-      >
-        {Number(elm.price).toFixed(2)} {currency?.symbol || "AED"}
-      </span>
+      <div className={styles.priceRow}>
+        <span className={styles.priceCurrent}>
+          {basePrice.toFixed(2)} {symbol}
+        </span>
+      </div>
     );
   };
 
@@ -281,7 +268,7 @@ export default function CompleteOrderSlider({ products: propProducts }) {
             ? arr[0]
             : `${process.env.NEXT_PUBLIC_API_URL}storage/${arr[0].replace(/^\/+/, "")}`;
         }
-      } catch (e) { }
+      } catch (e) {}
     }
 
     return "/assets/images/placeholder.png";
@@ -291,268 +278,270 @@ export default function CompleteOrderSlider({ products: propProducts }) {
     return null;
   }
 
-  const isRtl = locale === "ar";
+  const showNav = canPrev || canNext;
 
   return (
-    <div className="complete-order-wrapper mt-4 pt-4 border-top">
-      {/* Header Container with Luxury Accent */}
-      <div className="d-flex justify-content-between align-items-center mb-3">
-        <div className="d-flex align-items-center gap-2">
-          <span
-            className="d-inline-flex align-items-center justify-content-center rounded-circle"
-            style={{
-              width: 24,
-              height: 24,
-              backgroundColor: "rgba(18, 18, 18, 0.06)",
-              color: "#111",
-            }}
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <path d="M16 10a4 4 0 0 1-8 0" />
-            </svg>
-          </span>
-          <h5
-            className="fw-bold mb-0 text-dark"
-            style={{
-              fontSize: "1.05rem",
-              letterSpacing: "-0.01em",
-              fontFamily: "inherit",
-            }}
-          >
-            {locale === "ar" ? "اكتشف المزيد، اعثر على ما تفضله" : "Explore More, Find Your Favorite"}
-          </h5>
+    <section
+      className={styles.sectionCard}
+      dir={isRtl ? "rtl" : "ltr"}
+      aria-label={isRtl ? "أكمل طلبك" : "Complete Your Order"}
+    >
+      {/* Section Header — matches Checkout & Cart .sectionHeader */}
+      <div className={styles.sectionHeader}>
+        <div className={styles.headingGroup}>
+          <h2 className={styles.sectionTitle}>
+            {isRtl ? "أكمل طلبك" : "Complete Your Order"}
+          </h2>
+          <p className={styles.sectionSubtitle}>
+            {isRtl
+              ? "أكياس تسوق إضافية ومنتجات مختارة"
+              : "Extra shopping bags and add-ons"}
+          </p>
         </div>
+
+        {showNav && (
+          <div className={styles.navGroup}>
+            <button
+              type="button"
+              className={styles.navBtn}
+              disabled={!canPrev}
+              onClick={() => swiperRef?.slidePrev()}
+              aria-label={isRtl ? "المنتجات السابقة" : "Previous items"}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                style={{ transform: isRtl ? "rotate(180deg)" : "none" }}
+              >
+                <path
+                  d="M10 12L6 8L10 4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={styles.navBtn}
+              disabled={!canNext}
+              onClick={() => swiperRef?.slideNext()}
+              aria-label={isRtl ? "المنتجات التالية" : "Next items"}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                style={{ transform: isRtl ? "rotate(180deg)" : "none" }}
+              >
+                <path
+                  d="M6 4L10 8L6 12"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Slider Carousel Container */}
-      <div className="position-relative complete-order-slider-container">
+      {/* Product Slider */}
+      <div className={styles.sliderWrap}>
         <Swiper
-          modules={[Navigation]}
-          navigation={{
-            nextEl: ".cos-next-btn",
-            prevEl: ".cos-prev-btn",
+          key={locale}
+          dir={isRtl ? "rtl" : "ltr"}
+          onSwiper={(sw) => {
+            setSwiperRef(sw);
+            syncNavState(sw);
           }}
+          onSlideChange={syncNavState}
+          onResize={syncNavState}
+          onBreakpoint={syncNavState}
           spaceBetween={12}
-          slidesPerView={2.2}
+          slidesPerView={2.15}
           breakpoints={{
-            320: { slidesPerView: 2.1, spaceBetween: 8 },
-            480: { slidesPerView: 2.3, spaceBetween: 10 },
-            768: { slidesPerView: 3.2, spaceBetween: 12 },
-            992: { slidesPerView: 2.4, spaceBetween: 12 },
-            1200: { slidesPerView: 3.2, spaceBetween: 12 },
+            320: { slidesPerView: 2.05, spaceBetween: 10 },
+            480: { slidesPerView: 2.45, spaceBetween: 10 },
+            768: { slidesPerView: 3.35, spaceBetween: 12 },
+            992: { slidesPerView: 2.65, spaceBetween: 12 },
+            1200: { slidesPerView: 3.35, spaceBetween: 12 },
           }}
-          className="complete-order-swiper pb-1"
         >
           {products.map((elm) => {
             const isAdded = isAddedToCartProducts(elm.product_id);
             const currentQty = getProductCartQty(elm.product_id);
-            const isOutOfStock = elm.product_qty <= 0;
-            const stock = Number(elm.product_qty || 999);
-            const rawMax = Number(elm.maximum_order_quantity) || MAX_QTY_PER_PRODUCT;
-            const productLimit = Math.min(stock, rawMax > 0 ? Math.min(rawMax, MAX_QTY_PER_PRODUCT) : MAX_QTY_PER_PRODUCT);
+            const stockLimit = getStockLimit(elm);
+            const isOutOfStock = stockLimit <= 0;
+            const productLimit = getProductLimit(elm);
             const isMaxQtyReached = currentQty >= productLimit;
+            const hitStockCap = isMaxQtyReached && currentQty >= stockLimit;
+            const hasSale =
+              elm.discount ||
+              (elm.sale_price &&
+                Number(elm.sale_price) > 0 &&
+                Number(elm.sale_price) < Number(elm.price));
             const displayName =
-              locale === "ar" && elm.product_name_ar
+              isRtl && elm.product_name_ar
                 ? elm.product_name_ar
                 : elm.product_name
                   ? he.decode(elm.product_name)
                   : "Product";
             const imageUrl = getProductImage(elm);
-            const productHref = getProductHref(elm);
 
             return (
-              <SwiperSlide key={elm.product_id || elm.id}>
+              <SwiperSlide key={elm.product_id || elm.id} className={styles.slideItem}>
                 <div
-                  className={`complete-order-card position-relative p-2 rounded-3 d-flex flex-column justify-content-between text-center ${isAdded ? "is-selected shadow-sm" : ""
-                    } ${isOutOfStock ? "is-out-of-stock" : ""}`}
-                  onClick={(e) => handleCardClick(e, productHref)}
-                  style={{
-                    backgroundColor: isAdded ? "#FAFAF8" : "#FFFFFF",
-                    border: isAdded ? "1.5px solid #111111" : "1px solid #EAE7E2",
-                    borderRadius: "8px",
-                    cursor: "pointer",
-                    minHeight: "205px",
-                    transition: "all 0.2s ease-in-out",
-                    userSelect: "none",
-                  }}
+                  className={`${styles.card} ${isAdded ? styles.cardSelected : ""} ${
+                    isOutOfStock ? styles.cardOutOfStock : ""
+                  }`}
+                  onClick={(e) => handleCardClick(e, elm)}
                 >
-                  {/* Top Left: Sale / Out of Stock Badge */}
-                  <div className="position-absolute top-0 start-0 m-1.5 d-flex flex-column gap-1" style={{ zIndex: 4, pointerEvents: "none" }}>
-                    {isOutOfStock ? (
-                      <span
-                        className="badge text-white px-2 py-1"
-                        style={{
-                          fontSize: "0.58rem",
-                          fontWeight: 700,
-                          backgroundColor: "#dc3545",
-                          borderRadius: "4px",
-                          letterSpacing: "0.04em",
-                          textTransform: "uppercase",
-                        }}
-                      >
-                        {locale === "ar" ? "نفد" : "Out of Stock"}
-                      </span>
-                    ) : (elm.discount || (elm.sale_price && Number(elm.sale_price) > 0 && Number(elm.sale_price) < Number(elm.price))) ? (
-                      <span
-                        className="badge text-white px-2 py-1"
-                        style={{
-                          fontSize: "0.6rem",
-                          fontWeight: 700,
-                          backgroundColor: "#198754",
-                          borderRadius: "4px",
-                          letterSpacing: "0.06em",
-                          textTransform: "uppercase",
-                          boxShadow: "0 1px 4px rgba(25, 135, 84, 0.25)",
-                        }}
-                      >
-                        {locale === "ar" ? "تخفيض" : "Sale"}
-                      </span>
-                    ) : null}
+                  {/* Framed Bottle Stage */}
+                  <div className={styles.mediaBox}>
+                    <div className={styles.badgeStackStart}>
+                      {isOutOfStock ? (
+                        <span className={`${styles.statusTag} ${styles.statusTagOut}`}>
+                          {isRtl ? "نفد" : "Sold out"}
+                        </span>
+                      ) : hasSale ? (
+                        <span className={`${styles.statusTag} ${styles.statusTagSale}`}>
+                          {isRtl ? "خصم" : "Sale"}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className={styles.badgeStackEnd}>
+                      {isAdded ? (
+                        <span className={styles.selectedTick} aria-hidden="true">
+                          <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                            <path
+                              d="M2.5 6.2L5 8.6L9.6 3.5"
+                              stroke="currentColor"
+                              strokeWidth="1.9"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </span>
+                      ) : (
+                        Array.isArray(elm.labels) &&
+                        elm.labels.length > 0 &&
+                        elm.labels.slice(0, 2).map((lbl, idx) => (
+                          <LabelIcon
+                            key={idx}
+                            name={lbl.label_name}
+                            title={lbl.label_name}
+                            icon={lbl.label_color}
+                            size={18}
+                          />
+                        ))
+                      )}
+                    </div>
+
+                    <Image
+                      src={imageUrl}
+                      alt={displayName}
+                      width={86}
+                      height={86}
+                      className={styles.productImg}
+                    />
                   </div>
 
-                  {/* Top Right: Label Icons (e.g. Best Seller, Exclusive) */}
-                  {Array.isArray(elm.labels) && elm.labels.length > 0 && (
-                    <div className="position-absolute top-0 end-0 m-1 d-flex flex-column gap-1" style={{ zIndex: 4, pointerEvents: "none" }}>
-                      {elm.labels.map((lbl, idx) => (
-                        <LabelIcon
-                          key={idx}
-                          name={lbl.label_name}
-                          title={lbl.label_name}
-                          icon={lbl.label_color}
-                          size={24}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  {/* Title & Price */}
+                  <div className={styles.cardBody}>
+                    <h3 className={styles.productTitle} title={displayName}>
+                      {displayName}
+                    </h3>
+                    {renderCardPrice(elm)}
+                  </div>
 
-                  {/* Clickable Product Content (Image, Title, Price) */}
-                  <Link
-                    href={productHref}
-                    className="d-flex flex-column align-items-center text-decoration-none text-reset w-100 flex-grow-1"
-                    style={{ color: "inherit", textDecoration: "none", cursor: "pointer" }}
+                  {/* Add Button / Cart-Matched Quantity Stepper */}
+                  <div
+                    className={styles.actionsWrap}
+                    data-cos-action="true"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    {/* Compact Product Image Container */}
-                    <div
-                      className="cos-img-wrapper d-flex align-items-center justify-content-center mt-1 mb-1"
-                      style={{ height: "80px", width: "100%", overflow: "hidden" }}
-                    >
-                      <Image
-                        src={imageUrl}
-                        alt={displayName}
-                        width={80}
-                        height={80}
-                        className="img-fluid"
-                        style={{
-                          maxHeight: "80px",
-                          objectFit: "contain",
-                          transition: "transform 0.25s ease",
-                        }}
-                      />
-                    </div>
-
-                    {/* Product Title & Price */}
-                    <div className="cos-info mb-1 w-100">
-                      <div
-                        className="cos-title fw-semibold text-dark mb-1 text-truncate-2"
-                        style={{
-                          fontSize: "0.78rem",
-                          lineHeight: "1.2",
-                          minHeight: "2.4em",
-                          display: "-webkit-box",
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: "vertical",
-                          overflow: "hidden",
-                        }}
-                        title={displayName}
-                      >
-                        {displayName}
-                      </div>
-
-                      <div className="cos-price mb-1">
-                        {renderCardPrice(elm)}
-                      </div>
-                    </div>
-                  </Link>
-
-                  {/* Quantity Option / Add Button Controls */}
-                  <div className="cos-actions mt-auto pt-1 w-100" onClick={(e) => e.stopPropagation()}>
                     {isAdded ? (
-                      /* Compact Quantity Selector Pill when item is Added */
-                      <div
-                        className="d-flex align-items-center justify-content-between rounded-pill px-2 mx-auto"
-                        style={{
-                          backgroundColor: "#111111",
-                          color: "#FFFFFF",
-                          width: "100%",
-                          maxWidth: "105px",
-                          height: "30px",
-                          boxShadow: "0 2px 5px rgba(0,0,0,0.12)",
-                        }}
-                      >
+                      <div className={styles.qtyStepper}>
                         <button
                           type="button"
-                          aria-label="Decrease quantity"
+                          className={styles.qtyStepBtn}
                           onClick={(e) => handleUpdateQuantity(elm, currentQty - 1, e)}
-                          className="btn btn-sm text-white p-0 d-flex align-items-center justify-content-center border-0 bg-transparent"
-                          style={{ width: "22px", height: "22px", fontSize: "1rem", lineHeight: 1, cursor: "pointer" }}
+                          aria-label={
+                            currentQty <= 1
+                              ? isRtl
+                                ? `إزالة ${displayName}`
+                                : `Remove ${displayName}`
+                              : isRtl
+                                ? "تقليل الكمية"
+                                : "Decrease quantity"
+                          }
                         >
-                          −
+                          -
                         </button>
 
-                        <span
-                          className="text-white fw-bold px-1"
-                          style={{ fontSize: "0.8rem", minWidth: "18px", textAlign: "center", userSelect: "none" }}
-                        >
-                          {currentQty}
-                        </span>
+                        <span className={styles.qtyValue}>{currentQty}</span>
 
                         <button
                           type="button"
-                          aria-label="Increase quantity"
+                          className={styles.qtyStepBtn}
                           disabled={isMaxQtyReached}
                           onClick={(e) => handleUpdateQuantity(elm, currentQty + 1, e)}
-                          className="btn btn-sm text-white p-0 d-flex align-items-center justify-content-center border-0 bg-transparent"
-                          title={isMaxQtyReached ? (locale === "ar" ? `الحد الأقصى ${productLimit}` : `Maximum limit is ${productLimit}`) : ""}
-                          style={{
-                            width: "22px",
-                            height: "22px",
-                            fontSize: "1rem",
-                            lineHeight: 1,
-                            cursor: isMaxQtyReached ? "not-allowed" : "pointer",
-                            opacity: isMaxQtyReached ? 0.35 : 1,
-                          }}
+                          title={
+                            isMaxQtyReached
+                              ? hitStockCap
+                                ? isRtl
+                                  ? `المخزون المتاح ${stockLimit}`
+                                  : `Only ${stockLimit} in stock`
+                                : isRtl
+                                  ? `الحد الأقصى المسموح به ${productLimit}`
+                                  : `Maximum allowed is ${productLimit}`
+                              : ""
+                          }
+                          aria-label={isRtl ? "زيادة الكمية" : "Increase quantity"}
                         >
                           +
                         </button>
                       </div>
                     ) : (
-                      /* Clean Single-line Quick Add Button */
                       <button
                         type="button"
                         disabled={isOutOfStock}
                         onClick={(e) => handleToggleProduct(elm, e)}
-                        className="cos-add-btn btn btn-sm rounded-pill w-100 fw-semibold d-inline-flex align-items-center justify-content-center"
-                        style={{
-                          fontSize: "0.75rem",
-                          height: "30px",
-                          lineHeight: "30px",
-                          padding: "0 8px",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          border: "1px solid #D8D4CE",
-                          color: isOutOfStock ? "#999" : "#111",
-                          backgroundColor: "#FBFBFA",
-                          gap: "4px",
-                          cursor: isOutOfStock ? "not-allowed" : "pointer",
-                          transition: "all 0.2s ease",
-                        }}
+                        className={styles.addBtn}
                       >
-                        <span style={{ fontSize: "0.85rem", fontWeight: 700, lineHeight: 1 }}>+</span>
-                        <span style={{ whiteSpace: "nowrap" }}>
-                          {locale === "ar" ? "أضف" : "Add"}
+                        {!isOutOfStock && (
+                          <svg
+                            width="11"
+                            height="11"
+                            viewBox="0 0 12 12"
+                            fill="none"
+                            aria-hidden="true"
+                          >
+                            <path
+                              d="M6 1.5V10.5M1.5 6H10.5"
+                              stroke="currentColor"
+                              strokeWidth="1.7"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        )}
+                        <span>
+                          {isOutOfStock
+                            ? isRtl
+                              ? "نفد"
+                              : "Sold out"
+                            : isRtl
+                              ? "أضف"
+                              : "Add"}
                         </span>
                       </button>
                     )}
@@ -562,114 +551,132 @@ export default function CompleteOrderSlider({ products: propProducts }) {
             );
           })}
         </Swiper>
-
-        {/* Custom Navigation Buttons (Next / Prev) */}
-        <button
-          type="button"
-          aria-label="Previous products"
-          className="cos-prev-btn position-absolute top-50 start-0 translate-middle-y shadow border-0 d-flex align-items-center justify-content-center"
-          style={{
-            width: "34px",
-            height: "34px",
-            borderRadius: "50%",
-            backgroundColor: "#FFFFFF",
-            zIndex: 10,
-            left: "-12px",
-            color: "#111",
-            cursor: "pointer",
-            boxShadow: "0 3px 12px rgba(0,0,0,0.14)",
-            border: "1px solid #ECE9E4",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ transform: isRtl ? "rotate(180deg)" : "none" }}
-          >
-            <path
-              d="M10 12L6 8L10 4"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          aria-label="Next products"
-          className="cos-next-btn position-absolute top-50 end-0 translate-middle-y shadow border-0 d-flex align-items-center justify-content-center"
-          style={{
-            width: "34px",
-            height: "34px",
-            borderRadius: "50%",
-            backgroundColor: "#FFFFFF",
-            zIndex: 10,
-            right: "-12px",
-            color: "#111",
-            cursor: "pointer",
-            boxShadow: "0 3px 12px rgba(0,0,0,0.14)",
-            border: "1px solid #ECE9E4",
-            transition: "all 0.2s ease",
-          }}
-        >
-          <svg
-            width="14"
-            height="14"
-            viewBox="0 0 16 16"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ transform: isRtl ? "rotate(180deg)" : "none" }}
-          >
-            <path
-              d="M6 4L10 8L6 12"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
       </div>
 
-      <style jsx>{`
-        .complete-order-card:hover {
-          border-color: #111 !important;
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08) !important;
-        }
-        .complete-order-card:hover .cos-img-wrapper img {
-          transform: scale(1.08);
-        }
-        .complete-order-card.is-selected {
-          border-color: #111 !important;
-          background-color: #faf9f6 !important;
-        }
-        .complete-order-card.is-out-of-stock {
-          opacity: 0.55;
-        }
-        .cos-add-btn:hover {
-          background-color: #111111 !important;
-          color: #ffffff !important;
-          border-color: #111111 !important;
-        }
-        .cos-prev-btn:hover,
-        .cos-next-btn:hover {
-          background-color: #111 !important;
-          color: #fff !important;
-          transform: translateY(-50%) scale(1.08);
-        }
-        .cos-prev-btn:disabled,
-        .cos-next-btn:disabled,
-        .swiper-button-disabled {
-          opacity: 0 !important;
-          pointer-events: none;
-        }
-      `}</style>
-    </div>
+      {/* In-Place Quick Preview Modal — matches Checkout modal sheet */}
+      {previewItem && (() => {
+        const previewAdded = isAddedToCartProducts(previewItem.product_id);
+        const previewQty = getProductCartQty(previewItem.product_id);
+        const previewLimit = getProductLimit(previewItem);
+        const previewMaxReached = previewQty >= previewLimit;
+        const previewOutOfStock = getStockLimit(previewItem) <= 0;
+        const previewName =
+          isRtl && previewItem.product_name_ar
+            ? previewItem.product_name_ar
+            : he.decode(previewItem.product_name || "");
+
+        return (
+          <div
+            className={styles.modalBackdrop}
+            onClick={() => setPreviewItem(null)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label={previewName}
+              dir={isRtl ? "rtl" : "ltr"}
+              className={styles.modalSheet}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.modalHeader}>
+                {previewItem.category_name ? (
+                  <span className={styles.modalCategory}>{previewItem.category_name}</span>
+                ) : (
+                  <span />
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewItem(null)}
+                  aria-label={isRtl ? "إغلاق" : "Close"}
+                  className={styles.modalCloseBtn}
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path
+                      d="M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+
+              <div className={styles.modalMedia}>
+                <Image
+                  src={getProductImage(previewItem)}
+                  alt={previewName || "Product"}
+                  width={144}
+                  height={144}
+                  className={styles.modalImg}
+                />
+              </div>
+
+              <h3 className={styles.modalTitle}>{previewName}</h3>
+
+              <div className={styles.modalPriceWrap}>
+                {renderCardPrice(previewItem)}
+              </div>
+
+              {previewItem.description && (
+                <p className={styles.modalDesc}>
+                  {he
+                    .decode(String(previewItem.description).replace(/<[^>]+>/g, " "))
+                    .trim()}
+                </p>
+              )}
+
+              <div className={styles.modalActions}>
+                {previewOutOfStock ? (
+                  <button type="button" disabled className={styles.modalPrimaryBtn}>
+                    {isRtl ? "نفد من المخزون" : "Sold Out"}
+                  </button>
+                ) : previewAdded ? (
+                  <>
+                    <div className={`${styles.qtyStepper} ${styles.modalStepper}`}>
+                      <button
+                        type="button"
+                        className={styles.qtyStepBtn}
+                        onClick={(e) => handleUpdateQuantity(previewItem, previewQty - 1, e)}
+                        aria-label={isRtl ? "تقليل الكمية" : "Decrease quantity"}
+                      >
+                        -
+                      </button>
+                      <span className={styles.qtyValue}>{previewQty}</span>
+                      <button
+                        type="button"
+                        className={styles.qtyStepBtn}
+                        disabled={previewMaxReached}
+                        onClick={(e) => handleUpdateQuantity(previewItem, previewQty + 1, e)}
+                        aria-label={isRtl ? "زيادة الكمية" : "Increase quantity"}
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewItem(null)}
+                      className={styles.modalPrimaryBtn}
+                    >
+                      {isRtl ? "تم" : "Done"}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      handleToggleProduct(previewItem, e);
+                      setPreviewItem(null);
+                    }}
+                    className={styles.modalPrimaryBtn}
+                  >
+                    {isRtl ? "أضف إلى الحقيبة" : "Add to Bag"}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </section>
   );
 }
