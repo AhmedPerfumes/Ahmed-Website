@@ -246,6 +246,9 @@ export default function Checkout() {
   const [overlappingBogoCampaigns, setOverlappingBogoCampaigns] = useState([]);
 
   // REFS
+  const checkoutFormRef = useRef(null);
+  const addressModalRef = useRef(null);
+  const modalAreaInputRef = useRef(null);
   const guestMobileInputRef = useRef(null);
   const guestOtpInputRef = useRef(null);
   const deliveryOtpInputRef = useRef(null);
@@ -822,6 +825,153 @@ export default function Checkout() {
     });
   }, [cartProducts, totalPrice]);
 
+  // Escape key & initial focus for Add/Edit Address, Manage Addresses, and Policy modals
+  useEffect(() => {
+    const isAnyModalOpen =
+      isAddingNewAddress ||
+      isEditingAddress ||
+      showManageAddressesModal ||
+      Boolean(activePolicyModal);
+    if (!isAnyModalOpen) return;
+
+    if (isAddingNewAddress || isEditingAddress) {
+      const tId = setTimeout(() => {
+        if (modalAreaInputRef.current) modalAreaInputRef.current.focus();
+      }, 60);
+      const onEsc = (e) => {
+        if (e.key === "Escape") {
+          setIsAddingNewAddress(false);
+          setIsEditingAddress(false);
+          setEditingAddressId(null);
+          setAddressSaveError(null);
+        }
+      };
+      window.addEventListener("keydown", onEsc);
+      return () => {
+        clearTimeout(tId);
+        window.removeEventListener("keydown", onEsc);
+      };
+    }
+
+    const onEscOther = (e) => {
+      if (e.key !== "Escape") return;
+      if (activePolicyModal) {
+        setActivePolicyModal(null);
+      } else if (showManageAddressesModal) {
+        setShowManageAddressesModal(false);
+        setManageDeleteTargetId(null);
+        setAddressSaveError(null);
+      }
+    };
+    window.addEventListener("keydown", onEscOther);
+    return () => window.removeEventListener("keydown", onEscOther);
+  }, [isAddingNewAddress, isEditingAddress, showManageAddressesModal, activePolicyModal]);
+
+  const focusNextBoxInScope = (currentEl, scopeEl) => {
+    if (!currentEl || !scopeEl) return false;
+    const boxes = Array.from(
+      scopeEl.querySelectorAll('[data-checkout-box="true"]')
+    ).filter(
+      (el) =>
+        !el.disabled &&
+        !el.readOnly &&
+        (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0)
+    );
+    const idx = boxes.indexOf(currentEl);
+    if (idx !== -1 && idx + 1 < boxes.length) {
+      const nextEl = boxes[idx + 1];
+      nextEl.focus();
+      if (typeof nextEl.scrollIntoView === "function") {
+        nextEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      return true;
+    }
+    return false;
+  };
+
+  const handleCheckoutFormKeyDown = (e) => {
+    if (
+      e.key !== "Enter" ||
+      e.defaultPrevented ||
+      e.shiftKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    ) {
+      return;
+    }
+
+    const target = e.target;
+    if (!target || !checkoutFormRef.current) return;
+
+    const tag = target.tagName;
+    if (tag === "BUTTON" || tag === "A") return;
+
+    if (tag === "INPUT" && target.type === "checkbox") {
+      e.preventDefault();
+      target.click();
+      return;
+    }
+
+    if (tag === "INPUT" && target.type === "radio") {
+      e.preventDefault();
+      if (!target.checked) {
+        target.click();
+      }
+      const termsInput = document.getElementById("terms-agreement");
+      if (termsInput) {
+        termsInput.focus();
+        termsInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+      return;
+    }
+
+    if (target.dataset?.checkoutBox === "true" || tag === "INPUT" || tag === "SELECT") {
+      e.preventDefault();
+      const moved = focusNextBoxInScope(target, checkoutFormRef.current);
+      if (!moved) {
+        if (!selectedOption) {
+          const firstPaymentRadio = document.getElementById(
+            "checkout_payment_method_paytabs"
+          );
+          if (firstPaymentRadio) {
+            firstPaymentRadio.focus();
+            paymentSectionRef.current?.scrollIntoView({
+              behavior: "smooth",
+              block: "nearest",
+            });
+            return;
+          }
+        }
+        if (!termsAccepted) {
+          const termsInput = document.getElementById("terms-agreement");
+          if (termsInput) {
+            termsInput.focus();
+            termsInput.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            return;
+          }
+        }
+        const submitBtn = checkoutFormRef.current.querySelector('button[type="submit"]');
+        if (submitBtn && !submitBtn.disabled) {
+          submitBtn.focus();
+        } else {
+          target.blur();
+        }
+      }
+    }
+  };
+
+  const handleAddressModalKeyDown = (e) => {
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target;
+    if (!target || target.tagName === "BUTTON") return;
+    e.preventDefault();
+    const moved = focusNextBoxInScope(target, addressModalRef.current);
+    if (!moved && !addressSaving) {
+      saveNewAddress();
+    }
+  };
+
   // COD Confirmation Modal: 8-second Auto-Approve Countdown & Escape key handler
   useEffect(() => {
     if (!showCodConfirmModal || isLoading) return;
@@ -1159,6 +1309,7 @@ export default function Checkout() {
   };
 
   const handleCheckboxChange = () => {
+    const willOpen = !formData.shippingAdd;
     setFormData((prevData) => {
       const newShipDifferent = !prevData.shippingAdd;
       return {
@@ -1180,6 +1331,11 @@ export default function Checkout() {
     setDeliveryOtpCode("");
     setDeliveryOtpSuccess(null);
     setDeliveryOtpError(null);
+    if (willOpen) {
+      setTimeout(() => {
+        document.getElementById("shipping_first_name")?.focus();
+      }, 60);
+    }
   };
 
   const handleCouponChange = (e) => {
@@ -1460,6 +1616,7 @@ export default function Checkout() {
     setLoadingState,
     setErrorState,
     setSuccessState,
+    onVerifiedSuccess,
   }) => {
     setLoadingState(true);
     setErrorState(null);
@@ -1521,6 +1678,9 @@ export default function Checkout() {
           position: "bottom-right",
           autoClose: 2500,
         });
+        if (typeof onVerifiedSuccess === "function") {
+          onVerifiedSuccess();
+        }
       } else {
         setErrorState(
           result.message || (isRtl ? "رمز التحقق غير صحيح" : "Incorrect code.")
@@ -1563,6 +1723,14 @@ export default function Checkout() {
       setLoadingState: setGuestOtpLoading,
       setErrorState: setGuestOtpError,
       setSuccessState: setGuestOtpSuccess,
+      onVerifiedSuccess: () => {
+        setTimeout(() => {
+          const nextField =
+            document.getElementById("billing_emirates") ||
+            document.getElementById("checkout_street_address");
+          if (nextField) nextField.focus();
+        }, 80);
+      },
     });
   };
 
@@ -2266,13 +2434,18 @@ export default function Checkout() {
 
         {deliveryOtpStep === "phone" ? (
           <div className={styles.otpPhoneRow}>
-            <div className={styles.phoneInputWrap} style={{ flex: 1 }}>
+            <div className={styles.phoneInputWrap} dir="ltr" style={{ flex: 1 }}>
               <span className={styles.phonePrefix}>+971</span>
               <input
                 ref={deliveryOtpInputRef}
                 type="tel"
                 inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={10}
+                dir="ltr"
+                enterKeyHint="send"
                 autoComplete="tel-national"
+                data-checkout-box="true"
                 className={styles.phoneBareInput}
                 placeholder="5XXXXXXXX / 05XXXXXXXX"
                 value={deliveryMobileRaw}
@@ -2308,8 +2481,11 @@ export default function Checkout() {
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]*"
+                dir="ltr"
+                enterKeyHint="done"
                 autoComplete="one-time-code"
                 maxLength={6}
+                data-checkout-box="true"
                 className={styles.otpCodeInput}
                 placeholder={isRtl ? "رمز التحقق" : "Verification code"}
                 value={deliveryOtpCode}
@@ -2422,7 +2598,12 @@ export default function Checkout() {
           </div>
           <BogoFeature onOverlappingCampaignsChange={setOverlappingBogoCampaigns} />
 
-          <form onSubmit={handleFormSubmit} noValidate>
+          <form
+            ref={checkoutFormRef}
+            onSubmit={handleFormSubmit}
+            onKeyDown={handleCheckoutFormKeyDown}
+            noValidate
+          >
             <div className={styles.layoutGrid}>
               {/* 70% Desktop Main Column */}
               <div className={styles.mainCol}>
@@ -2581,6 +2762,9 @@ export default function Checkout() {
                               id="li_area"
                               type="text"
                               name="billingAddress.area"
+                              autoComplete="address-level2"
+                              enterKeyHint="next"
+                              data-checkout-box="true"
                               maxLength={15}
                               className={`${styles.inputControl} ${
                                 fieldErrors.area ? styles.inputError : ""
@@ -2602,6 +2786,9 @@ export default function Checkout() {
                               id="li_building"
                               type="text"
                               name="billingAddress.building"
+                              autoComplete="street-address"
+                              enterKeyHint="next"
+                              data-checkout-box="true"
                               className={`${styles.inputControl} ${
                                 fieldErrors.building ? styles.inputError : ""
                               }`}
@@ -2622,6 +2809,8 @@ export default function Checkout() {
                               <select
                                 id="li_emirates"
                                 name="billingAddress.emirates"
+                                autoComplete="address-level1"
+                                data-checkout-box="true"
                                 className={`${styles.selectControl} ${
                                   fieldErrors.emirates ? styles.inputError : ""
                                 }`}
@@ -2650,12 +2839,18 @@ export default function Checkout() {
                                 <span className={styles.requiredStar}>*</span>
                               </span>
                             </label>
-                            <div className={styles.phoneInputWrap}>
+                            <div className={styles.phoneInputWrap} dir="ltr">
                               <span className={styles.phonePrefix}>+971</span>
                               <input
                                 id="li_mobile"
                                 type="tel"
                                 inputMode="numeric"
+                                pattern="[0-9]*"
+                                maxLength={10}
+                                dir="ltr"
+                                autoComplete="tel-national"
+                                enterKeyHint="next"
+                                data-checkout-box="true"
                                 name="billingAddress.mobile"
                                 className={styles.phoneBareInput}
                                 placeholder="5XXXXXXXX / 05XXXXXXXX"
@@ -2713,6 +2908,8 @@ export default function Checkout() {
                             id="checkout_first_name"
                             type="text"
                             autoComplete="given-name"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="billingAddress.first_name"
                             className={`${styles.inputControl} ${
                               fieldErrors.first_name ? styles.inputError : ""
@@ -2734,6 +2931,8 @@ export default function Checkout() {
                             id="checkout_last_name"
                             type="text"
                             autoComplete="family-name"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="billingAddress.last_name"
                             className={styles.inputControl}
                             value={formData.billingAddress.last_name}
@@ -2753,6 +2952,8 @@ export default function Checkout() {
                             type="email"
                             inputMode="email"
                             autoComplete="email"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="billingAddress.email"
                             className={`${styles.inputControl} ${
                               fieldErrors.email ? styles.inputError : ""
@@ -2799,6 +3000,7 @@ export default function Checkout() {
                               className={`${styles.phoneInputWrap} ${
                                 fieldErrors.mobile ? styles.inputError : ""
                               }`}
+                              dir="ltr"
                               style={{ flex: 1 }}
                             >
                               <span className={styles.phonePrefix}>+971</span>
@@ -2807,7 +3009,18 @@ export default function Checkout() {
                                 id="checkout_billing_mobile"
                                 type="tel"
                                 inputMode="numeric"
+                                pattern="[0-9]*"
+                                maxLength={10}
+                                dir="ltr"
                                 autoComplete="tel-national"
+                                enterKeyHint={
+                                  !isGuestBillingVerified &&
+                                  guestOtpStep === "phone" &&
+                                  formData.billingAddress.mobile.trim().length > 0
+                                    ? "send"
+                                    : "next"
+                                }
+                                data-checkout-box="true"
                                 name="billingAddress.mobile"
                                 className={styles.phoneBareInput}
                                 placeholder="5XXXXXXXX / 05XXXXXXXX"
@@ -2817,7 +3030,8 @@ export default function Checkout() {
                                   if (
                                     e.key === "Enter" &&
                                     !isGuestBillingVerified &&
-                                    guestOtpStep === "phone"
+                                    guestOtpStep === "phone" &&
+                                    formData.billingAddress.mobile.trim().length > 0
                                   ) {
                                     e.preventDefault();
                                     handleSendGuestOtp(e, "whatsapp", false);
@@ -2866,8 +3080,11 @@ export default function Checkout() {
                                     type="text"
                                     inputMode="numeric"
                                     pattern="[0-9]*"
+                                    dir="ltr"
+                                    enterKeyHint="done"
                                     autoComplete="one-time-code"
                                     maxLength={6}
+                                    data-checkout-box="true"
                                     className={styles.otpCodeInput}
                                     placeholder={isRtl ? "رمز التحقق" : "Verification code"}
                                     value={guestOtpCode}
@@ -2993,6 +3210,8 @@ export default function Checkout() {
                             <select
                               id="billing_emirates"
                               name="billingAddress.emirates"
+                              autoComplete="address-level1"
+                              data-checkout-box="true"
                               className={`${styles.selectControl} ${
                                 fieldErrors.emirates ? styles.inputError : ""
                               }`}
@@ -3030,6 +3249,8 @@ export default function Checkout() {
                             id="checkout_street_address"
                             type="text"
                             autoComplete="address-level2"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="billingAddress.area"
                             maxLength={15}
                             className={`${styles.inputControl} ${
@@ -3056,6 +3277,8 @@ export default function Checkout() {
                             id="checkout_street_address_2"
                             type="text"
                             autoComplete="street-address"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="billingAddress.building"
                             className={`${styles.inputControl} ${
                               fieldErrors.building ? styles.inputError : ""
@@ -3081,7 +3304,15 @@ export default function Checkout() {
                           type="checkbox"
                           className={styles.checkInput}
                           checked={createAccount}
-                          onChange={() => setCreateAccount((prev) => !prev)}
+                          onChange={() => {
+                            const willCreate = !createAccount;
+                            setCreateAccount(willCreate);
+                            if (willCreate) {
+                              setTimeout(() => {
+                                document.getElementById("account_password")?.focus();
+                              }, 60);
+                            }
+                          }}
                         />
                         <span>{isRtl ? "إنشاء حساب" : "Create an account"}</span>
                       </label>
@@ -3114,6 +3345,8 @@ export default function Checkout() {
                           id="account_password"
                           type="password"
                           autoComplete="new-password"
+                          enterKeyHint="next"
+                          data-checkout-box="true"
                           name="password"
                           className={`${styles.inputControl} ${
                             fieldErrors.password ? styles.inputError : ""
@@ -3145,6 +3378,9 @@ export default function Checkout() {
                           <input
                             id="shipping_first_name"
                             type="text"
+                            autoComplete="shipping given-name"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="shippingAddress.first_name"
                             className={`${styles.inputControl} ${
                               fieldErrors.shipping_first_name ? styles.inputError : ""
@@ -3162,6 +3398,9 @@ export default function Checkout() {
                           <input
                             id="shipping_last_name"
                             type="text"
+                            autoComplete="shipping family-name"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="shippingAddress.last_name"
                             className={styles.inputControl}
                             value={formData.shippingAddress.last_name}
@@ -3179,6 +3418,9 @@ export default function Checkout() {
                           <input
                             id="shipping_area"
                             type="text"
+                            autoComplete="shipping address-level2"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="shippingAddress.area"
                             maxLength={15}
                             className={`${styles.inputControl} ${
@@ -3200,6 +3442,9 @@ export default function Checkout() {
                           <input
                             id="shipping_building"
                             type="text"
+                            autoComplete="shipping street-address"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="shippingAddress.building"
                             className={`${styles.inputControl} ${
                               fieldErrors.shipping_building ? styles.inputError : ""
@@ -3221,6 +3466,8 @@ export default function Checkout() {
                             <select
                               id="shipping_emirates"
                               name="shippingAddress.emirates"
+                              autoComplete="shipping address-level1"
+                              data-checkout-box="true"
                               className={`${styles.selectControl} ${
                                 fieldErrors.shipping_emirates ? styles.inputError : ""
                               }`}
@@ -3252,12 +3499,19 @@ export default function Checkout() {
                             className={`${styles.phoneInputWrap} ${
                               fieldErrors.shipping_mobile ? styles.inputError : ""
                             }`}
+                            dir="ltr"
                           >
                             <span className={styles.phonePrefix}>+971</span>
                             <input
                               id="shipping_mobile"
                               type="tel"
                               inputMode="numeric"
+                              pattern="[0-9]*"
+                              maxLength={10}
+                              dir="ltr"
+                              autoComplete="shipping tel-national"
+                              enterKeyHint="next"
+                              data-checkout-box="true"
                               name="shippingAddress.mobile"
                               className={styles.phoneBareInput}
                               placeholder="5XXXXXXXX / 05XXXXXXXX"
@@ -3278,6 +3532,10 @@ export default function Checkout() {
                           <input
                             id="shipping_email"
                             type="email"
+                            inputMode="email"
+                            autoComplete="shipping email"
+                            enterKeyHint="next"
+                            data-checkout-box="true"
                             name="shippingAddress.email"
                             className={`${styles.inputControl} ${
                               fieldErrors.shipping_email ? styles.inputError : ""
@@ -3751,6 +4009,7 @@ export default function Checkout() {
                         <input
                           type="text"
                           name="coupon_code"
+                          enterKeyHint="send"
                           className={styles.couponInput}
                           placeholder={isRtl ? "أدخل الرمز" : "Code"}
                           value={couponCode}
@@ -4106,7 +4365,12 @@ export default function Checkout() {
             setAddressSaveError(null);
           }}
         >
-          <div className={styles.modalSheet} onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={addressModalRef}
+            className={styles.modalSheet}
+            onKeyDown={handleAddressModalKeyDown}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className={styles.modalHeader}>
               <h3 className={styles.modalTitle}>
                 {isEditingAddress
@@ -4142,9 +4406,13 @@ export default function Checkout() {
                   </span>
                 </label>
                 <input
+                  ref={modalAreaInputRef}
                   id="modal_new_addr_area"
                   type="text"
                   name="area"
+                  autoComplete="address-level2"
+                  enterKeyHint="next"
+                  data-checkout-box="true"
                   maxLength={15}
                   className={styles.inputControl}
                   placeholder={isRtl ? "مردف" : "Mirdif"}
@@ -4164,6 +4432,9 @@ export default function Checkout() {
                   id="modal_new_addr_building"
                   type="text"
                   name="building"
+                  autoComplete="street-address"
+                  enterKeyHint="next"
+                  data-checkout-box="true"
                   className={styles.inputControl}
                   placeholder={isRtl ? "اسم المبنى ورقم الشقة" : "Building and unit"}
                   value={newAddressForm.building}
@@ -4182,6 +4453,8 @@ export default function Checkout() {
                   <select
                     id="modal_new_addr_emirates"
                     name="emirates"
+                    autoComplete="address-level1"
+                    data-checkout-box="true"
                     className={styles.selectControl}
                     value={newAddressForm.emirates}
                     onChange={handleNewAddressChange}
@@ -4517,7 +4790,12 @@ export default function Checkout() {
       {/* Available Offers Modal */}
       {showCouponModal && isPromoUnlocked && (
         <div className={styles.modalBackdrop} onClick={() => setShowCouponModal(false)}>
-          <div className={styles.modalSheet} onClick={(e) => e.stopPropagation()}>
+          <div
+            ref={addressModalRef}
+            className={styles.modalSheet}
+            onKeyDown={handleAddressModalKeyDown}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className={styles.modalHeader}>
               <h3 className={styles.modalTitle}>
                 {isRtl ? "العروض المتاحة" : "Available offers"}

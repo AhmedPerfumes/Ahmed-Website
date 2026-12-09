@@ -264,6 +264,12 @@
   border-color: var(--co-border-strong);
 }
 
+.addressCard:focus-visible {
+  outline: none;
+  border-color: var(--co-gold);
+  box-shadow: 0 0 0 2px var(--co-focus-ring);
+}
+
 .addressCardSelected {
   border: 1.5px solid var(--co-ink);
   background: var(--co-surface-subtle);
@@ -587,6 +593,11 @@
   flex-shrink: 0;
 }
 
+.checkInput:focus-visible {
+  outline: 2px solid var(--co-gold);
+  outline-offset: 2px;
+}
+
 .subAccordion {
   margin-top: 1rem;
   padding-top: 1rem;
@@ -624,6 +635,11 @@
 
 .paymentCard:hover:not(.paymentCardDisabled):not(.paymentCardActive) {
   border-color: var(--co-border-strong);
+}
+
+.paymentCard:has(.srOnlyRadio:focus-visible) {
+  border-color: var(--co-gold);
+  box-shadow: 0 0 0 2px var(--co-focus-ring);
 }
 
 .paymentCardActive {
@@ -1528,6 +1544,16 @@
 .placeOrderBtn:hover:not(:disabled) {
   background: var(--co-gold);
   border-color: var(--co-gold);
+}
+
+.placeOrderBtn:focus-visible,
+.otpPrimaryBtn:focus-visible,
+.couponApplyBtn:focus-visible,
+.modalSaveBtn:focus-visible,
+.modalCancelBtn:focus-visible,
+.modalCloseBtn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--co-focus-ring);
 }
 
 .placeOrderBtn:disabled {

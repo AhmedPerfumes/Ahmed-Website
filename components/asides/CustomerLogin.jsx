@@ -143,6 +143,45 @@ export default function CustomerLogin() {
     }, 350);
   };
 
+  const handleDrawerFormKeyDown = (e) => {
+    if (
+      e.key !== "Enter" ||
+      e.defaultPrevented ||
+      e.shiftKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    ) {
+      return;
+    }
+    const target = e.target;
+    if (!target) return;
+    const tag = target.tagName;
+    if (tag === "BUTTON" || tag === "A") return;
+    if (tag === "INPUT" && target.type === "checkbox") {
+      e.preventDefault();
+      target.click();
+      return;
+    }
+    const formEl = target.closest("form");
+    if (!formEl) return;
+    const boxes = Array.from(
+      formEl.querySelectorAll(
+        'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, textarea'
+      )
+    ).filter(
+      (el) =>
+        !el.disabled &&
+        !el.readOnly &&
+        (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0)
+    );
+    const idx = boxes.indexOf(target);
+    if (idx !== -1 && idx + 1 < boxes.length) {
+      e.preventDefault();
+      boxes[idx + 1].focus();
+    }
+  };
+
   async function onLogin(event) {
     event.preventDefault();
     setIsLoading(true);
@@ -490,7 +529,7 @@ export default function CustomerLogin() {
             />
           </div>
 
-          <form onSubmit={onLogin} className="aside-content">
+          <form onSubmit={onLogin} onKeyDown={handleDrawerFormKeyDown} noValidate className="aside-content">
             {error && (
               <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.825rem" }}>
                 {error}
@@ -512,6 +551,9 @@ export default function CustomerLogin() {
                 name="mobile"
                 type="tel"
                 inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="tel-national"
+                enterKeyHint="next"
                 maxLength={10}
                 dir="ltr"
                 className="form-control form-control_gray"
@@ -532,6 +574,8 @@ export default function CustomerLogin() {
                 name="password"
                 className="form-control form-control_gray"
                 type="password"
+                autoComplete="current-password"
+                enterKeyHint="done"
                 placeholder="********"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -617,7 +661,12 @@ export default function CustomerLogin() {
           </div>
 
           {forgotStep === 1 && (
-            <form onSubmit={(e) => handleForgotSendOtp(e, "whatsapp", false)} className="aside-content">
+            <form
+              onSubmit={(e) => handleForgotSendOtp(e, "whatsapp", false)}
+              onKeyDown={handleDrawerFormKeyDown}
+              noValidate
+              className="aside-content"
+            >
               {error && (
                 <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.825rem" }}>
                   {error}
@@ -638,6 +687,9 @@ export default function CustomerLogin() {
                 <input
                   type="tel"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="tel-national"
+                  enterKeyHint="send"
                   maxLength={10}
                   dir="ltr"
                   className="form-control form-control_gray"
@@ -671,7 +723,12 @@ export default function CustomerLogin() {
           )}
 
           {forgotStep === 2 && (
-            <form onSubmit={handleForgotVerifyOtp} className="aside-content">
+            <form
+              onSubmit={handleForgotVerifyOtp}
+              onKeyDown={handleDrawerFormKeyDown}
+              noValidate
+              className="aside-content"
+            >
               <p className="text-secondary mb-2" style={{ fontSize: "0.85rem" }}>
                 {getOtpSentChannelLabel(forgotChannel, locale)} (<span dir="ltr">{forgotMobile}</span>)
               </p>
@@ -692,8 +749,11 @@ export default function CustomerLogin() {
                   {isRtl ? "رمز التحقق (OTP) *" : "Verification Code (OTP) *"}
                 </label>
                 <input
-                  type="tel"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  enterKeyHint="done"
                   maxLength={6}
                   dir="ltr"
                   className="form-control form-control_gray text-center fw-semibold"
@@ -754,7 +814,12 @@ export default function CustomerLogin() {
           )}
 
           {forgotStep === 3 && (
-            <form onSubmit={handleForgotUpdatePassword} className="aside-content">
+            <form
+              onSubmit={handleForgotUpdatePassword}
+              onKeyDown={handleDrawerFormKeyDown}
+              noValidate
+              className="aside-content"
+            >
               {error && (
                 <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.825rem" }}>
                   {error}
@@ -767,6 +832,8 @@ export default function CustomerLogin() {
                 </label>
                 <input
                   type="password"
+                  autoComplete="new-password"
+                  enterKeyHint="next"
                   className="form-control form-control_gray"
                   placeholder="********"
                   value={newPassword}
@@ -781,6 +848,8 @@ export default function CustomerLogin() {
                 </label>
                 <input
                   type="password"
+                  autoComplete="new-password"
+                  enterKeyHint="done"
                   className="form-control form-control_gray"
                   placeholder="********"
                   value={confirmPassword}
@@ -824,7 +893,12 @@ export default function CustomerLogin() {
           </div>
 
           {registerStep === 1 ? (
-            <form onSubmit={onRegister} className="aside-content">
+            <form
+              onSubmit={onRegister}
+              onKeyDown={handleDrawerFormKeyDown}
+              noValidate
+              className="aside-content"
+            >
               {error && (
                 <div className="alert alert-danger py-2 px-3 mb-3" style={{ fontSize: "0.825rem" }}>
                   {error}
@@ -843,6 +917,8 @@ export default function CustomerLogin() {
                 <input
                   name="name"
                   type="text"
+                  autoComplete="name"
+                  enterKeyHint="next"
                   className="form-control form-control_gray"
                   placeholder={isRtl ? "الاسم الكامل" : "Full Name"}
                   value={regName}
@@ -858,6 +934,9 @@ export default function CustomerLogin() {
                 <input
                   name="email"
                   type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  enterKeyHint="next"
                   dir="ltr"
                   className="form-control form-control_gray"
                   placeholder="name@example.com"
@@ -877,6 +956,9 @@ export default function CustomerLogin() {
                   name="mobile"
                   type="tel"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="tel-national"
+                  enterKeyHint="next"
                   maxLength={10}
                   dir="ltr"
                   className="form-control form-control_gray"
@@ -895,6 +977,8 @@ export default function CustomerLogin() {
                   name="password"
                   className="form-control form-control_gray"
                   type="password"
+                  autoComplete="new-password"
+                  enterKeyHint="done"
                   placeholder="********"
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
@@ -936,7 +1020,12 @@ export default function CustomerLogin() {
               </div>
             </form>
           ) : (
-            <form onSubmit={onVerifyRegisterOtp} className="aside-content">
+            <form
+              onSubmit={onVerifyRegisterOtp}
+              onKeyDown={handleDrawerFormKeyDown}
+              noValidate
+              className="aside-content"
+            >
               <p className="text-secondary mb-2" style={{ fontSize: "0.85rem" }}>
                 {getOtpSentChannelLabel(otpChannel, locale)} (<span dir="ltr">{regMobile}</span>)
               </p>
@@ -958,8 +1047,11 @@ export default function CustomerLogin() {
                 </label>
                 <input
                   name="otp"
-                  type="tel"
+                  type="text"
                   inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="one-time-code"
+                  enterKeyHint="done"
                   maxLength={6}
                   dir="ltr"
                   className="form-control form-control_gray text-center fw-semibold"
