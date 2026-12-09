@@ -77,14 +77,21 @@ const StarIcon = ({ filled }) => (
   </svg>
 );
 
+const isTruthyFlag = (value) =>
+  Boolean(
+    value &&
+      value !== "0" &&
+      value !== 0 &&
+      String(value).toLowerCase() !== "false"
+  );
+
 const getOrderItemPricing = (item) => {
   const qty = Math.max(1, Number(item?.qty || item?.quantity || 1));
-  const isGift = Boolean(
-    item?.is_gift &&
-      item.is_gift !== "0" &&
-      item.is_gift !== 0 &&
-      item.is_gift !== "false"
-  );
+  const isGift =
+    isTruthyFlag(item?.is_gift) ||
+    isTruthyFlag(item?.is_free) ||
+    String(item?.type || "").toLowerCase() === "foc" ||
+    Number(item?.bogo_free_qty || 0) >= qty;
 
   const rawPrice = parseFloat(item?.price || 0);
   const hasVatField =
@@ -174,6 +181,9 @@ const getOrderItemPricing = (item) => {
     finalLine,
   };
 };
+
+const isFreeOrderItem = (item, pricing = getOrderItemPricing(item)) =>
+  pricing.isGift || pricing.finalLine <= 0;
 
 export default function OrderThankYouSection({
   orderDetails: initialOrderDetails,
@@ -301,12 +311,15 @@ export default function OrderThankYouSection({
           affiliation: "Ahmed Al Maghribi Perfumes Online",
           value: parseFloat(orderData.total || 0),
           currency: currency?.code || "AED",
-          items: orderData.products.map((item) => ({
-            item_id: item.product_id?.toString() || item.id?.toString(),
-            item_name: item.product_name ? he.decode(item.product_name) : "",
-            price: parseFloat(item.price || 0),
-            quantity: item.qty || 1,
-          })),
+          items: orderData.products.map((item) => {
+            const isFree = isFreeOrderItem(item);
+            return {
+              item_id: item.product_id?.toString() || item.id?.toString(),
+              item_name: item.product_name ? he.decode(item.product_name) : "",
+              price: isFree ? 0 : parseFloat(item.price || 0),
+              quantity: item.qty || item.quantity || 1,
+            };
+          }),
         },
       });
 

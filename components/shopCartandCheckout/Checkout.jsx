@@ -1999,10 +1999,12 @@ export default function Checkout() {
     const primaryCollection =
       cartProducts.find((p) => p.collection_name)?.collection_name || null;
 
+    const submittedProducts = mapProductsFromFormData(cartProducts);
+
     const additionalFields = {
       ...normalizedFormData,
       collection_name: primaryCollection,
-      products: mapProductsFromFormData(cartProducts),
+      products: submittedProducts,
       payment_method: selectedOption,
       shippingPrice,
       shippingPriceVat,
@@ -2057,13 +2059,26 @@ export default function Checkout() {
         setSuccess(data.message);
         setError(null);
 
+        const isTruthyGift = (val) =>
+          Boolean(
+            val &&
+              val !== "0" &&
+              val !== 0 &&
+              String(val).toLowerCase() !== "false"
+          );
+
         const sanitizedProducts = data.products?.map((item, idx) => {
-          const originalCartItem =
-            cartProducts[idx] || cartProducts.find((cp) => cp.product_id === item.product_id);
+          const submittedItem =
+            submittedProducts[idx] ||
+            submittedProducts.find(
+              (sp) =>
+                String(sp.product_id) === String(item.product_id) &&
+                Boolean(sp.is_gift) === isTruthyGift(item.is_gift)
+            );
           return {
             ...item,
-            is_gift: originalCartItem ? Boolean(originalCartItem.is_gift) : Boolean(item.is_gift),
-            type: originalCartItem?.type || item.type,
+            is_gift: isTruthyGift(item.is_gift) || Boolean(submittedItem?.is_gift),
+            type: submittedItem?.type || item.type,
           };
         });
 
