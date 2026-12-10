@@ -173,6 +173,8 @@ export default function LoginRegister() {
         mobile: regMobile.trim(),
         flag: "signup",
         channel,
+        name: regName.trim() || null,
+        email: regEmail.trim() || null,
       });
 
       if (result.sent) {

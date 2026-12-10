@@ -1552,6 +1552,8 @@ export default function Checkout() {
   const requestOtpForMobile = async ({
     rawMobile,
     channel = "whatsapp",
+    customerName = null,
+    customerEmail = null,
     setLoadingState,
     setErrorState,
     setSuccessState,
@@ -1584,6 +1586,8 @@ export default function Checkout() {
         mobile: canonicalMobile,
         channel,
         flag: "checkout",
+        name: customerName || null,
+        email: customerEmail || null,
       });
 
       if (!result.ok) {
@@ -1613,6 +1617,8 @@ export default function Checkout() {
     rawMobile,
     otpValue,
     isGuestPrimary,
+    customerName = null,
+    customerEmail = null,
     setLoadingState,
     setErrorState,
     setSuccessState,
@@ -1639,11 +1645,15 @@ export default function Checkout() {
     const canonicalMobile = normalizeUaeMobile(rawMobile);
 
     try {
-      const result = await verifyOtpRequest({
+      const verifyPayload = {
         mobile: canonicalMobile,
         otp: cleanOtp,
         flag: "checkout",
-      });
+      };
+      if (customerName) verifyPayload.name = customerName;
+      if (customerEmail) verifyPayload.email = customerEmail;
+
+      const result = await verifyOtpRequest(verifyPayload);
 
       if (!result.ok) {
         throw new Error(
@@ -1694,11 +1704,31 @@ export default function Checkout() {
     }
   };
 
+  const getFormattedContactName = (addr) =>
+    [addr?.first_name, addr?.last_name]
+      .map((part) => (part || "").trim())
+      .filter(Boolean)
+      .join(" ");
+
   const handleSendGuestOtp = (e, channel = "whatsapp", isResend = false) => {
     if (e?.preventDefault) e.preventDefault();
+
+    if (!formData.billingAddress.first_name.trim()) {
+      const firstNameErr = isRtl ? "الاسم الأول مطلوب" : "First name is required.";
+      setFieldErrors((prev) => ({ ...prev, first_name: firstNameErr }));
+      setGuestOtpError(firstNameErr);
+      document.getElementById("checkout_first_name")?.focus();
+      return;
+    }
+
+    const customerName = getFormattedContactName(formData.billingAddress);
+    const customerEmail = (formData.billingAddress.email || "").trim();
+
     requestOtpForMobile({
       rawMobile: billingMobileRaw,
       channel,
+      customerName,
+      customerEmail,
       setLoadingState: setGuestOtpLoading,
       setErrorState: setGuestOtpError,
       setSuccessState: setGuestOtpSuccess,
@@ -1716,10 +1746,15 @@ export default function Checkout() {
 
   const handleVerifyGuestOtp = (e) => {
     if (e?.preventDefault) e.preventDefault();
+    const customerName = getFormattedContactName(formData.billingAddress);
+    const customerEmail = (formData.billingAddress.email || "").trim();
+
     confirmOtpForMobile({
       rawMobile: billingMobileRaw,
       otpValue: guestOtpCode,
       isGuestPrimary: true,
+      customerName,
+      customerEmail,
       setLoadingState: setGuestOtpLoading,
       setErrorState: setGuestOtpError,
       setSuccessState: setGuestOtpSuccess,
@@ -1736,9 +1771,17 @@ export default function Checkout() {
 
   const handleSendDeliveryOtp = (e, channel = "whatsapp", isResend = false) => {
     if (e?.preventDefault) e.preventDefault();
+    const deliveryAddr = formData.shippingAdd
+      ? formData.shippingAddress
+      : formData.billingAddress;
+    const customerName = getFormattedContactName(deliveryAddr);
+    const customerEmail = (deliveryAddr.email || "").trim();
+
     requestOtpForMobile({
       rawMobile: deliveryMobileRaw,
       channel,
+      customerName,
+      customerEmail,
       setLoadingState: setDeliveryOtpLoading,
       setErrorState: setDeliveryOtpError,
       setSuccessState: setDeliveryOtpSuccess,
@@ -1756,10 +1799,18 @@ export default function Checkout() {
 
   const handleVerifyDeliveryOtp = (e) => {
     if (e?.preventDefault) e.preventDefault();
+    const deliveryAddr = formData.shippingAdd
+      ? formData.shippingAddress
+      : formData.billingAddress;
+    const customerName = getFormattedContactName(deliveryAddr);
+    const customerEmail = (deliveryAddr.email || "").trim();
+
     confirmOtpForMobile({
       rawMobile: deliveryMobileRaw,
       otpValue: deliveryOtpCode,
       isGuestPrimary: !formData.shippingAdd,
+      customerName,
+      customerEmail,
       setLoadingState: setDeliveryOtpLoading,
       setErrorState: setDeliveryOtpError,
       setSuccessState: setDeliveryOtpSuccess,

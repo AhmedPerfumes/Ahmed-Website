@@ -320,6 +320,8 @@ export default function CustomerLogin() {
         mobile: regMobile.trim(),
         flag: "signup",
         channel,
+        name: regName.trim() || null,
+        email: regEmail.trim() || null,
       });
 
       if (result.sent) {
