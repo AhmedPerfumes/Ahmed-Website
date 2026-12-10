@@ -239,6 +239,7 @@ export default function Checkout() {
     emirates: "",
   });
   const [forceFocGiftPopup, setForceFocGiftPopup] = useState(false);
+  const [resumeOrderAfterFoc, setResumeOrderAfterFoc] = useState(false);
   const [focGiftEligibility, setFocGiftEligibility] = useState({
     isEligible: false,
     giftsNeeded: 0,
@@ -263,6 +264,8 @@ export default function Checkout() {
   const hasTrackedCheckout = useRef(false);
   const isSubmittingOrderRef = useRef(false);
   const executeStoreOrderRef = useRef(null);
+  const focFeatureRef = useRef(null);
+  const isCheckingFocRef = useRef(false);
 
   const t = useTranslations("Tabby");
   const {
@@ -2217,8 +2220,21 @@ export default function Checkout() {
 
   executeStoreOrderRef.current = executeStoreOrder;
 
+  useEffect(() => {
+    if (!resumeOrderAfterFoc) return;
+    setResumeOrderAfterFoc(false);
+
+    if (selectedOption === "cod") {
+      setCodCountdown(COD_AUTO_CONFIRM_SECONDS);
+      setShowCodConfirmModal(true);
+      return;
+    }
+
+    executeStoreOrderRef.current?.();
+  }, [resumeOrderAfterFoc, selectedOption]);
+
   // Pre-submit validation & COD Modal Interceptor
-  function handleFormSubmit(event) {
+  async function handleFormSubmit(event) {
     event.preventDefault();
     setError(null);
     setSuccess(null);
@@ -2345,8 +2361,34 @@ export default function Checkout() {
 
     setFieldErrors({});
 
-    // Free Gift Gate
-    if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
+    // Free Gift Gate (re-checks live stock so 0/low-stock gifts auto-resolve without trapping user)
+    if (isCheckingFocRef.current) return;
+    if (focFeatureRef.current?.verifyBeforePlaceOrder) {
+      isCheckingFocRef.current = true;
+      try {
+        const focCheck = await focFeatureRef.current.verifyBeforePlaceOrder();
+        if (!focCheck.canProceed) {
+          setForceFocGiftPopup(true);
+          toast.warn(
+            isRtl
+              ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
+              : "Select your free gift before placing your order.",
+            {
+              position: "bottom-right",
+              autoClose: 6000,
+              closeOnClick: false,
+            }
+          );
+          return;
+        }
+        if (focCheck.cartMutated) {
+          setResumeOrderAfterFoc(true);
+          return;
+        }
+      } finally {
+        isCheckingFocRef.current = false;
+      }
+    } else if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
       setForceFocGiftPopup(true);
       toast.warn(
         isRtl
@@ -3897,10 +3939,15 @@ export default function Checkout() {
                 {/* Order Summary */}
                 <div className={styles.summaryBlock}>
                   <FreeGiftFeature
+                    ref={focFeatureRef}
                     couponData={couponData}
                     autoPopup={true}
                     forcedOpen={forceFocGiftPopup}
                     onForcedClose={() => setForceFocGiftPopup(false)}
+                    onProceedOrder={() => {
+                      setForceFocGiftPopup(false);
+                      setResumeOrderAfterFoc(true);
+                    }}
                     onEligibilityChange={setFocGiftEligibility}
                   />
 
