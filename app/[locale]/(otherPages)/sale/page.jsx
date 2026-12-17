@@ -15,12 +15,12 @@ export async function generateMetadata({ params }) {
     metadataBase: new URL(baseUrl),
 
     title: isArabic
-      ? "عروض اليوم الوطني الإماراتي على العطور | أحمد المغربي"
-      : "UAE National Day Offers & Perfume Sale | Ahmed Al Maghribi",
+      ? "تخفيضات العطور الشتوية في الإمارات | اشترِ عطرك أونلاين اليوم"
+      : "Winter Fragrance Sale in UAE | Buy Perfume Online Today",
 
     description: isArabic
-      ? "اكتشف عروض اليوم الوطني الإماراتي على العطور الفاخرة من أحمد المغربي. تسوق أفضل العروض والخصومات الحصرية على تشكيلة متنوعة من العطور."
-      : "Explore exclusive UAE National Day offers on luxury perfumes at Ahmed Al Maghribi. Discover special perfume deals and limited-time discounts. Shop Now!",
+      ? "اكتشف خصومات حصرية مع عروض عطور أحمد المغربي الشتوية في الإمارات. اشترِ العطور أونلاين ووفّر أكثر على أفخم العطور العربية."
+      : "Discover exclusive discounts with Ahmed Al Maghribi’s winter perfume sale in UAE. Buy perfumes online and save big on luxury Arabic fragrances.",
 
     icons: {
       icon: '/assets/images/ahmed-favicon.png',
