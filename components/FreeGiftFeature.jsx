@@ -306,6 +306,7 @@ const FreeGiftFeature = forwardRef(
           if (!alreadyIn && !dismissed) {
             nextFoc.push({
               ...gift,
+              product_qty: gift.product_qty ?? gift.quantity ?? null,
               quantity: 1,
               is_gift: true,
               campaign: gift.campaign,
@@ -432,6 +433,7 @@ const FreeGiftFeature = forwardRef(
               ...keptGifts,
               {
                 ...product,
+                product_qty: product.product_qty ?? product.quantity ?? null,
                 quantity: 1,
                 is_gift: true,
                 campaign: product.campaign,
@@ -441,6 +443,7 @@ const FreeGiftFeature = forwardRef(
           } else {
             addProductToCart({
               ...product,
+              product_qty: product.product_qty ?? product.quantity ?? null,
               quantity: 1,
               is_gift: true,
               campaign: product.campaign,
@@ -553,6 +556,7 @@ const FreeGiftFeature = forwardRef(
           if (!alreadyIn && !dismissed) {
             nextFoc.push({
               ...gift,
+              product_qty: gift.product_qty ?? gift.quantity ?? null,
               quantity: 1,
               is_gift: true,
               campaign: gift.campaign,
