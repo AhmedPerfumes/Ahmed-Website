@@ -67,22 +67,12 @@ const stampCartProducts = (nextProducts = [], prevSnapshot = []) => {
       return { ...item, added_at: nowTimestamp };
     }
 
-    const preservedAddedAt = item.added_at ?? prevEntry.added_at ?? nowTimestamp;
-    if (item.added_at === preservedAddedAt) {
+    const preservedAddedAt = item.added_at ?? prevEntry.added_at;
+    if (!preservedAddedAt || item.added_at === preservedAddedAt) {
       return item;
     }
     return { ...item, added_at: preservedAddedAt };
   });
-};
-
-const hydrateCartProducts = (items = []) => {
-  if (!Array.isArray(items)) return [];
-  const fallbackTimestamp = getRegionalCartTimestamp();
-  return items.map((item) =>
-    item && typeof item === "object" && !item.added_at
-      ? { ...item, added_at: fallbackTimestamp }
-      : item
-  );
 };
 
 const cartReducer = (state, action) => {
@@ -170,7 +160,7 @@ const cartReducer = (state, action) => {
       };
     }
     case 'HYDRATE_PRODUCTS': {
-      const hydratedProducts = hydrateCartProducts(action.payload);
+      const hydratedProducts = Array.isArray(action.payload) ? action.payload : [];
       return {
         ...state,
         products: hydratedProducts,
