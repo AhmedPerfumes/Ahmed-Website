@@ -6,6 +6,7 @@ import Image from "next/image";
 import he from "he";
 import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
+import { authFetch } from "@/lib/apiClient";
 import {
   removeSpecialCharactersAndAmp,
   sanitizeUrlParam,
@@ -43,12 +44,13 @@ export default function Style2({ category, subcategory, products: initialProduct
         const productIds = list.map((p) => p.product_id);
         if (productIds.length === 0) return;
 
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/products/live-status`, {
+        const response = await authFetch("api/products/live-status", {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ product_ids: productIds })
+          body: JSON.stringify({ product_ids: productIds }),
+          cache: 'no-store',
         });
 
         if (!response.ok) return;
@@ -65,7 +67,7 @@ export default function Style2({ category, subcategory, products: initialProduct
                 product_qty: liveMatch.product_qty,
                 price: liveMatch.price,
                 sale_price: liveMatch.sale_price,
-                discount: liveMatch.discount,
+                discount: liveMatch.discount ?? null,
                 maximum_order_quantity: liveMatch.maximum_order_quantity
               };
             }
@@ -78,6 +80,21 @@ export default function Style2({ category, subcategory, products: initialProduct
     };
 
     fetchLiveStatus();
+
+    const handleAuthSync = () => {
+      fetchLiveStatus();
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", handleAuthSync);
+      window.addEventListener("user-logged-out", handleAuthSync);
+    }
+
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", handleAuthSync);
+        window.removeEventListener("user-logged-out", handleAuthSync);
+      }
+    };
   }, [initialProducts]);
 
   const subcat = (() => {

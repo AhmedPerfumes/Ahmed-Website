@@ -1,11 +1,12 @@
 "use client";
 
 import { allProducts } from "@/data/products";
-import React, { createContext, useContext, useReducer, useEffect, useState } from "react";
+import React, { createContext, useContext, useReducer, useEffect, useState, useRef } from "react";
 import { useMenu } from './MenuContext';
 import toast from "react-hot-toast";
 import { useTranslations } from "next-intl";
 import { openCart } from "@/utlis/openCart";
+import { authFetch } from "@/lib/apiClient";
 import Image from "next/image";
 import he from "he";
 import { removeSpecialCharactersAndAmp } from "@/utils/shop";
@@ -229,6 +230,82 @@ export default function Context({ children }) {
     // console.log('Saving cartProducts to localStorage:', state.products);
     localStorage.setItem("cartList", JSON.stringify(state.products));
   }, [state.products]);
+
+  const latestProductsForAuthSyncRef = useRef(state.products);
+  useEffect(() => {
+    latestProductsForAuthSyncRef.current = state.products;
+  }, [state.products]);
+
+  // Re-sync live product discounts in cart when auth token changes (applies/removes customer-gated test discounts immediately on login/logout)
+  useEffect(() => {
+    const syncCartLiveDiscounts = async () => {
+      const currentItems = latestProductsForAuthSyncRef.current;
+      if (!Array.isArray(currentItems) || currentItems.length === 0) return;
+
+      const productIds = Array.from(
+        new Set(
+          currentItems
+            .filter((item) => item && !item.is_gift && !item.is_gift_card && item.product_id)
+            .map((item) => item.product_id)
+        )
+      );
+      if (productIds.length === 0) return;
+
+      try {
+        const res = await authFetch("api/products/live-status", {
+          method: "POST",
+          body: JSON.stringify({ product_ids: productIds }),
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const liveData = await res.json();
+        if (!Array.isArray(liveData)) return;
+
+        const liveMap = new Map(liveData.map((row) => [String(row.product_id), row]));
+        const snapshot = latestProductsForAuthSyncRef.current;
+        let changed = false;
+
+        const nextCart = snapshot.map((item) => {
+          if (!item || item.is_gift || item.is_gift_card) return item;
+          const live = liveMap.get(String(item.product_id));
+          if (!live) return item;
+
+          const nextDiscount = live.discount ?? null;
+          // If BOGO is currently suppressing discount on this line, update _original_discount instead
+          if (item.bogo_campaign && item.discount === null && "_original_discount" in item) {
+            if (JSON.stringify(item._original_discount ?? null) !== JSON.stringify(nextDiscount)) {
+              changed = true;
+              return { ...item, _original_discount: nextDiscount };
+            }
+            return item;
+          }
+
+          if (JSON.stringify(item.discount ?? null) !== JSON.stringify(nextDiscount)) {
+            changed = true;
+            return { ...item, discount: nextDiscount };
+          }
+          return item;
+        });
+
+        if (changed) {
+          dispatch({ type: "SET_PRODUCTS", payload: nextCart });
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", syncCartLiveDiscounts);
+      window.addEventListener("user-logged-out", syncCartLiveDiscounts);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", syncCartLiveDiscounts);
+        window.removeEventListener("user-logged-out", syncCartLiveDiscounts);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {

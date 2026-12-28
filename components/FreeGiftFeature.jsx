@@ -12,6 +12,7 @@ import Image from "next/image";
 import { useContextElement } from "@/context/Context";
 import he from "he";
 import { useUser } from "@/context/UserContext";
+import { authFetch } from "@/lib/apiClient";
 import { useLocale } from "next-intl";
 
 export const isProductOutOfStock = (product, cartProducts = []) => {
@@ -180,13 +181,13 @@ const FreeGiftFeature = forwardRef(
 
     const activeThreshold = findActiveThreshold(thresholds);
 
-    // Always bypass stale ETag cache so mid-checkout stock depletion is reflected immediately
+    // Always bypass stale ETag cache so mid-checkout stock depletion & customer Testing Gates are reflected immediately
     const fetchThresholds = useCallback(async (isInitial = false) => {
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}api/freeGiftProducts`,
-          { cache: "no-store" }
-        );
+        const response = await authFetch("api/freeGiftProducts", {
+          method: "GET",
+          cache: "no-store",
+        });
         if (!response.ok) throw new Error("Failed to fetch thresholds");
         const data = await response.json();
         const nextThresholds = data.thresholds || [];
@@ -200,10 +201,26 @@ const FreeGiftFeature = forwardRef(
       }
     }, []);
 
-    // Initial fetch on mount
+    // Initial fetch on mount & re-fetch whenever auth identity changes (login/logout/OTP verify)
     useEffect(() => {
       fetchThresholds(true);
-    }, [fetchThresholds]);
+
+      const handleAuthSync = () => {
+        fetchThresholds(false);
+      };
+
+      if (typeof window !== "undefined") {
+        window.addEventListener("auth-token-changed", handleAuthSync);
+        window.addEventListener("user-logged-out", handleAuthSync);
+      }
+
+      return () => {
+        if (typeof window !== "undefined") {
+          window.removeEventListener("auth-token-changed", handleAuthSync);
+          window.removeEventListener("user-logged-out", handleAuthSync);
+        }
+      };
+    }, [fetchThresholds, isLoggedIn]);
 
     // Re-fetch silently when modal opens
     useEffect(() => {

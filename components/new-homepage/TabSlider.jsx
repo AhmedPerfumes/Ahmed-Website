@@ -11,6 +11,7 @@ import "swiper/css";
 import styles from "./TabSlider.module.css";
 
 import { useContextElement } from "@/context/Context";
+import { authFetch } from "@/lib/apiClient";
 import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
 import Skeleton from "@mui/material/Skeleton";
@@ -195,7 +196,7 @@ export default function PopularProducts() {
   async function fetchProducts() {
     setLoading(true);
     try {
-      const res = await fetch(`${BASE_URL}api/getBestSelling`);
+      const res = await authFetch("api/getBestSelling", { cache: "no-store" });
       const data = await res.json();
       setApiData(data || {});
     } catch (err) {
@@ -207,6 +208,16 @@ export default function PopularProducts() {
   }
   useEffect(() => {
     fetchProducts();
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", fetchProducts);
+      window.addEventListener("user-logged-out", fetchProducts);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", fetchProducts);
+        window.removeEventListener("user-logged-out", fetchProducts);
+      }
+    };
   }, []);
 
   /* ================= FILTER LOGIC ================= */

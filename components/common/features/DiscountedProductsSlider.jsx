@@ -8,6 +8,7 @@ import he from "he";
 import Pagination1 from "../Pagination1";
 import { useLocale } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
+import { authFetch } from "@/lib/apiClient";
 import Link from "next/link";
 
 import { renderPrice } from "@/utlis/priceRenderer";
@@ -31,10 +32,11 @@ export default function DiscountedProductsSlider({
   useEffect(() => {
     const getAllProducts = async () => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/allProducts`, {
+        const response = await authFetch("api/allProducts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ page: 1, limit: 1000 }), // You can adjust this limit if needed
+          body: JSON.stringify({ page: 1, limit: 1000 }),
+          cache: "no-store",
         });
         const result = await response.json();
         setProducts(result.data || []);
@@ -46,6 +48,16 @@ export default function DiscountedProductsSlider({
     };
 
     getAllProducts();
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", getAllProducts);
+      window.addEventListener("user-logged-out", getAllProducts);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", getAllProducts);
+        window.removeEventListener("user-logged-out", getAllProducts);
+      }
+    };
   }, []);
 
   const removeSpecialCharactersAndAmp = (str) => {

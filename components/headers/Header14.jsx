@@ -15,6 +15,7 @@ import { TbTruckDelivery } from "react-icons/tb";
 import { IoLocationOutline } from "react-icons/io5";
 import { useMenu } from "../../context/MenuContext";
 import { useUser } from "../../context/UserContext";
+import { authFetch } from "@/lib/apiClient";
 import { useContextElement } from "@/context/Context";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, usePathname } from "../../i18n/routing";
@@ -252,9 +253,10 @@ export default function Header14() {
 
             setIsSearching(true);
             try {
-                // Your new Laravel GET endpoint
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}api/search-suggestions?keyword=${searchKeyWord}`
+                // Your new Laravel GET endpoint (auth-aware for customer Testing Gate)
+                const response = await authFetch(
+                    `api/search-suggestions?keyword=${encodeURIComponent(searchKeyWord)}`,
+                    { cache: "no-store" }
                 );
                 const result = await response.json();
                 if (result.success) {

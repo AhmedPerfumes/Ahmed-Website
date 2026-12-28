@@ -10,6 +10,7 @@ import ProductCard, { ProductCardSkeleton } from "@/components/common/ProductCar
 import { useLocale, useTranslations } from 'next-intl';
 import { useMenu } from '@/context/MenuContext';
 import { useShopFilter } from "@/context/ShopFilterContext";
+import { authFetch } from "@/lib/apiClient";
 import {
   removeSpecialCharactersAndAmp,
   sanitizeUrlParam,
@@ -223,31 +224,27 @@ export default function Shop1({ search }) {
     const fetchAll = async () => {
       setLoading(true);
       try {
-        const head = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}api/allProducts`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              page: 1,
-              limit: 1,
-              search: search?.replace(/-/g, " ") || "",
-            }),
-          }
-        );
+        const head = await authFetch("api/allProducts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            page: 1,
+            limit: 1,
+            search: search?.replace(/-/g, " ") || "",
+          }),
+          cache: "no-store",
+        });
         const { total } = await head.json();
-        const res = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}api/allProducts`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              page: 1,
-              limit: total,
-              search: search?.replace(/-/g, " ") || "",
-            }),
-          }
-        );
+        const res = await authFetch("api/allProducts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            page: 1,
+            limit: total,
+            search: search?.replace(/-/g, " ") || "",
+          }),
+          cache: "no-store",
+        });
         const { data = [] } = await res.json();
         const norm = data.map((p) => ({ ...p, price: Number(p.price) }));
         const calculatedMax = norm.length > 0 ? Math.ceil(Math.max(...norm.map(p => p.price))) : 1000;

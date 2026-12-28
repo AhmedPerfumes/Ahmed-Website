@@ -1,7 +1,7 @@
 // context/ShopFilterContext.jsx
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 
 const ShopFilterContext = createContext();
 
@@ -24,6 +24,23 @@ export function ShopFilterProvider({ children }) {
   const [selectedSubcategories, setSelectedSubcategories] = useState([]);
   const [maxPrice, setMaxPrice] = useState(1000);
   const [lastSearchQuery, setLastSearchQuery] = useState(null);
+
+  useEffect(() => {
+    const invalidateCatalogOnAuthChange = () => {
+      setRawProducts([]);
+      setLastSearchQuery(null);
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", invalidateCatalogOnAuthChange);
+      window.addEventListener("user-logged-out", invalidateCatalogOnAuthChange);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", invalidateCatalogOnAuthChange);
+        window.removeEventListener("user-logged-out", invalidateCatalogOnAuthChange);
+      }
+    };
+  }, []);
 
   return (
     <ShopFilterContext.Provider

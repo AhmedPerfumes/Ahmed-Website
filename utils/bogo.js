@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import {
-  apiClient,
+  authFetch,
+  decodeJwtPayload,
+  ensureFreshAccessToken,
   getAccessToken,
-  getRefreshToken,
-  silentRefresh,
 } from "@/lib/apiClient";
 import { useUser } from "@/context/UserContext";
 
@@ -23,29 +23,6 @@ let cachedCampaigns = null;
 let inflightScopeKey = null;
 let inflightPromise = null;
 
-const decodeJwtPayload = (token) => {
-  if (!token || typeof token !== "string") return null;
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
-  try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64.padEnd(
-      base64.length + ((4 - (base64.length % 4)) % 4),
-      "="
-    );
-    return JSON.parse(atob(padded));
-  } catch {
-    return null;
-  }
-};
-
-const isTokenMissingOrExpiring = (token, bufferSeconds = 30) => {
-  const payload = decodeJwtPayload(token);
-  if (!payload || !payload.exp) return true;
-  const nowSec = Math.floor(Date.now() / 1000);
-  return payload.exp <= nowSec + bufferSeconds;
-};
-
 /**
  * Computes a cache key representing the current viewer identity ('guest' or 'customer:<id>').
  */
@@ -58,26 +35,6 @@ export const getBogoAuthScopeKey = () => {
   return "guest";
 };
 
-/**
- * Ensures a persisted logged-in session restores its in-memory JWT before fetching BOGO rules,
- * preventing a wasted unauthenticated guest fetch on hard page reloads.
- */
-const ensureFreshTokenIfLoggedIn = async () => {
-  if (typeof window === "undefined") return;
-  const currentToken = getAccessToken();
-  if (!isTokenMissingOrExpiring(currentToken)) return;
-
-  const hasStoredSession =
-    Boolean(localStorage.getItem("user")) && Boolean(getRefreshToken());
-  if (hasStoredSession) {
-    try {
-      await silentRefresh();
-    } catch {
-      // Fall back to guest fetch cleanly
-    }
-  }
-};
-
 export const clearBogoCampaignCache = () => {
   cachedScopeKey = null;
   cachedCampaigns = null;
@@ -86,7 +43,7 @@ export const clearBogoCampaignCache = () => {
 };
 
 export const loadBogoCampaigns = async ({ forceRefresh = false } = {}) => {
-  await ensureFreshTokenIfLoggedIn();
+  await ensureFreshAccessToken();
 
   const scopeKey = getBogoAuthScopeKey();
 
@@ -99,7 +56,7 @@ export const loadBogoCampaigns = async ({ forceRefresh = false } = {}) => {
   }
 
   inflightScopeKey = scopeKey;
-  const currentPromise = apiClient("api/bogoProducts", {
+  const currentPromise = authFetch("api/bogoProducts", {
     method: "GET",
     cache: "no-store",
   })
