@@ -1,39 +1,72 @@
 "use client";
 import React, { useState, useEffect } from "react";
 
+/**
+ * Floating back-to-top button rendered across the storefront.
+ * Appears smoothly once scrolled past the fold and avoids per-pixel listener churn.
+ */
 export default function ScrollTop() {
   const [isVisible, setIsVisible] = useState(false);
-  const [lastScrollY, setLastScrollY] = useState(0);
 
   useEffect(() => {
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
+    let rafId = null;
 
-      if (currentScrollY < 300) {
-        // Hide if near the top
-        setIsVisible(false);
-      } else if (currentScrollY < lastScrollY) {
-        // Show if scrolling UP
-        setIsVisible(true);
-      } else {
-        // Hide if scrolling DOWN
-        setIsVisible(false);
-      }
-
-      setLastScrollY(currentScrollY);
+    const updateVisibility = () => {
+      rafId = null;
+      setIsVisible(window.scrollY > 360);
     };
 
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, [lastScrollY]);
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateVisibility);
+    };
+
+    updateVisibility();
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
+    };
+  }, []);
+
+  const handleClick = () => {
+    const prefersReducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+    });
+  };
 
   return (
-    <div
+    <button
+      type="button"
       id="scrollTop"
-      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-      className={`${isVisible ? "" : "visually-hidden"}`}
+      onClick={handleClick}
+      aria-label="Back to top"
+      title="Back to top"
+      aria-hidden={!isVisible}
+      tabIndex={isVisible ? 0 : -1}
+      className={isVisible ? "scroll-top--visible" : ""}
     >
-      {/* Your scroll to top content */}
-    </div>
+      <svg
+        className="scroll-top__icon"
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M12 19V5" />
+        <path d="M5 12l7-7 7 7" />
+      </svg>
+    </button>
   );
 }

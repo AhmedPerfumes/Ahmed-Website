@@ -431,7 +431,12 @@ export default function Header14() {
     if (isMenuLoading) return <HeaderSkeleton />;
     if (error) return <div>{error}</div>;
 
-
+    // 8 copies (4 per 50% keyframes cycle over 96s = 24s/copy) matches mobile's calm 40s (20s/copy) reading pace
+    const desktopMarqueeCopies = 8;
+    const desktopMarqueeAnimation =
+        locale === "ar"
+            ? "marquee-rtl 96s linear infinite"
+            : "marquee-ltr 96s linear infinite";
 
     return (
         <>
@@ -464,14 +469,11 @@ export default function Header14() {
                                     <div
                                         className="marquee-track uae-marquee-track"
                                         style={{
-                                            animation:
-                                                locale === "ar"
-                                                    ? "marquee-rtl 90s linear infinite"
-                                                    : "marquee-ltr 90s linear infinite",
+                                            animation: desktopMarqueeAnimation,
                                             height: "100%",
                                         }}
                                     >
-                                        {[...Array(20)].map((_, idx) =>
+                                        {[...Array(desktopMarqueeCopies)].map((_, idx) =>
                                             topHeader.map((elm, i) => (
                                                 <span
                                                     key={`${idx}-${i}`}
@@ -511,14 +513,11 @@ export default function Header14() {
                                 <div
                                     className="marquee-track"
                                     style={{
-                                        animation:
-                                            locale === "ar"
-                                                ? "marquee-rtl 90s linear infinite"
-                                                : "marquee-ltr 90s linear infinite",
+                                        animation: desktopMarqueeAnimation,
                                         height: "100%",
                                     }}
                                 >
-                                    {[...Array(20)].map((_, idx) =>
+                                    {[...Array(desktopMarqueeCopies)].map((_, idx) =>
                                         topHeader.map((elm, i) => (
                                             <span
                                                 key={`${idx}-${i}`}
@@ -560,14 +559,11 @@ export default function Header14() {
                                 <div
                                     className="marquee-track"
                                     style={{
-                                        animation:
-                                            locale === "ar"
-                                                ? "marquee-rtl 90s linear infinite"
-                                                : "marquee-ltr 90s linear infinite",
+                                        animation: desktopMarqueeAnimation,
                                         height: "100%",
                                     }}
                                 >
-                                    {[...Array(20)].map((_, idx) =>
+                                    {[...Array(desktopMarqueeCopies)].map((_, idx) =>
                                         topHeader.map((elm, i) => (
                                             <span
                                                 key={`${idx}-${i}`}

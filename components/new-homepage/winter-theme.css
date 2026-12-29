@@ -42,10 +42,23 @@ html.winter-homepage::-webkit-scrollbar-thumb {
 }
 
 html.winter-homepage #scrollTop {
-  background-color: #0e2238 !important;
+  background: linear-gradient(160deg, #132c48 0%, #091829 100%) !important;
   color: #eef6ff !important;
-  border: 1px solid rgba(158, 200, 237, 0.45);
-  box-shadow: 0 8px 24px rgba(8, 19, 32, 0.28);
+  border: 1px solid rgba(158, 200, 237, 0.55) !important;
+  box-shadow: 0 10px 26px rgba(6, 17, 30, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html.winter-homepage #scrollTop:hover {
+    background: linear-gradient(160deg, #1d446e 0%, #0f2742 100%) !important;
+    color: #ffffff !important;
+    border-color: #9ec8ed !important;
+    box-shadow: 0 14px 30px rgba(8, 22, 38, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  }
+}
+
+html.winter-homepage #scrollTop:focus-visible {
+  outline-color: #9ec8ed !important;
 }
 
 /* ── Fixed Glacial Page Backdrop ────────────────────────────────────────── */
@@ -731,15 +744,31 @@ html.winter-homepage #scrollTop {
   color: rgba(232, 242, 252, 0.72) !important;
 }
 
-.winter-homepage-root .bs-cta {
+.winter-homepage-root .bs-section .bs-cta {
   border-color: #9ec8ed !important;
   color: #f2f7fc !important;
 }
 
-.winter-homepage-root .bs-cta:hover {
+.winter-homepage-root .bs-section .bs-cta:hover {
   background: #9ec8ed !important;
   color: #081320 !important;
   box-shadow: 0 8px 28px rgba(158, 200, 237, 0.3) !important;
+}
+
+/* Light-surface CTA & Newsletter Popup CTA (.bs-cta--dark) */
+.winter-homepage-root .bs-cta.bs-cta--dark,
+.winter-homepage-root .newsletter-popup .bs-cta {
+  border-color: #356796 !important;
+  color: #0f2236 !important;
+  background: transparent !important;
+}
+
+.winter-homepage-root .bs-cta.bs-cta--dark:hover,
+.winter-homepage-root .newsletter-popup .bs-cta:hover {
+  background: #0f2236 !important;
+  border-color: #0f2236 !important;
+  color: #ffffff !important;
+  box-shadow: 0 8px 24px rgba(15, 34, 54, 0.22) !important;
 }
 
 .winter-homepage-root .bs-features {
@@ -1307,6 +1336,30 @@ html.winter-homepage #scrollTop {
 .winter-homepage-root .winter-mobile-footer-wrap .MuiAccordionDetails-root {
   background-color: #091524 !important;
   border-bottom: 1px solid rgba(158, 200, 237, 0.12);
+}
+
+.winter-homepage-root .footer-newsletter .sub-menu__title {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .footer-newsletter p {
+  color: rgba(232, 242, 252, 0.9) !important;
+}
+
+.winter-homepage-root .footer-newsletter__form .form-control {
+  background-color: #ffffff !important;
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .footer-newsletter__form .form-control::placeholder {
+  color: #5b728a !important;
+  opacity: 1 !important;
+}
+
+.winter-homepage-root .footer-newsletter__form input[type="submit"],
+.winter-homepage-root .footer-newsletter__form .btn {
+  background-color: #ffffff !important;
+  color: #0f2236 !important;
 }
 
 

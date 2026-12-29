@@ -297,7 +297,7 @@ export default function PopularProducts() {
               transition={{ duration: 0.7, ease: "easeOut" }}
             >
               <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
-              {t("subTitle")}
+              <h1 className={styles.subTaglineHeading}>{t("subTitle")}</h1>
               <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
             </motion.div>
 

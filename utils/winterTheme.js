@@ -149,11 +149,23 @@ export function isWinterHomepagePath(pathname) {
 /**
  * Checks whether a pathname points to a product category listing page.
  */
-export function isWinterCategoryPath(pathname) {
+function matchesWinterRoutePrefix(pathname, prefix) {
   if (!pathname || typeof pathname !== "string") return false;
   const cleaned = pathname.replace(/\/+$/, "") || "/";
   const withoutLocale = cleaned.replace(/^\/(en|ar)(?=\/|$)/, "") || "/";
-  return withoutLocale === "/product-category" || withoutLocale.startsWith("/product-category/");
+  return withoutLocale === prefix || withoutLocale.startsWith(`${prefix}/`);
+}
+
+export function isWinterCategoryPath(pathname) {
+  return matchesWinterRoutePrefix(pathname, "/product-category");
+}
+
+export function isWinterShopPath(pathname) {
+  return matchesWinterRoutePrefix(pathname, "/shop");
+}
+
+export function isWinterSalePath(pathname) {
+  return matchesWinterRoutePrefix(pathname, "/sale");
 }
 
 /**
@@ -170,8 +182,8 @@ export function useWinterTheme() {
 }
 
 /**
- * Returns `true` on Homepage and Category pages while the Winter schedule is
- * active (and UAE theme is inactive).
+ * Returns `true` on Homepage, Category, Shop, and Sale pages while the Winter
+ * schedule is active (and UAE theme is inactive).
  */
 export function useWinterProductCardTheme() {
   const pathname = usePathname();
@@ -179,5 +191,10 @@ export function useWinterProductCardTheme() {
   const isScheduled = useWinterSchedule();
 
   if (isUaeTheme || !isScheduled) return false;
-  return isWinterHomepagePath(pathname) || isWinterCategoryPath(pathname);
+  return (
+    isWinterHomepagePath(pathname) ||
+    isWinterCategoryPath(pathname) ||
+    isWinterShopPath(pathname) ||
+    isWinterSalePath(pathname)
+  );
 }
