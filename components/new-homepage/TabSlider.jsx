@@ -70,23 +70,9 @@ const isSubcat = (cat, sub) =>
       ? clean(cat)
       : "online-exclusive";
 
-const TabSliderSkeleton = () => {
+const TabSliderCardsSkeleton = () => {
   return (
-    <div style={{ width: '100%', padding: "100px 0", textAlign: "center" }}>
-      {/* Header Skeleton */}
-      <div className="d-flex flex-column align-items-center mb-5">
-        <Skeleton variant="text" width={220} height={24} sx={{ bgcolor: 'rgba(0,0,0,0.05)', mb: 2 }} />
-        <Skeleton variant="text" width={340} height={56} sx={{ bgcolor: 'rgba(0,0,0,0.05)', mb: 2 }} />
-        <Skeleton variant="rectangular" width={80} height={2} sx={{ bgcolor: 'rgba(185,161,107,0.2)', mb: 4 }} />
-      </div>
-
-      {/* Tabs Skeleton */}
-      <div className="d-flex justify-content-center gap-4 mb-5 overflow-hidden px-4">
-        {[1, 2, 3, 4, 5].map((i) => (
-          <Skeleton key={i} variant="rounded" width={80} height={25} sx={{ bgcolor: 'rgba(0,0,0,0.05)', borderRadius: '20px' }} />
-        ))}
-      </div>
-
+    <div style={{ width: '100%', padding: "24px 0 60px", textAlign: "center" }}>
       {/* Cards Row Skeleton */}
       <div className="d-flex justify-content-center gap-4 mb-5 overflow-hidden px-4">
         {[1, 2, 3, 4, 5].map((i) => (
@@ -268,38 +254,34 @@ export default function PopularProducts() {
 
   return (
     <section className={`${styles.section}${isWinterTheme ? " winter-tab-section" : ""}`}>
-      {loading ? (
-        <TabSliderSkeleton />
-      ) : (
-        <>
-          {/* Subtle texture overlay */}
-          <div className={styles.noiseOverlay} />
+      {/* Subtle texture overlay */}
+      <div className={styles.noiseOverlay} />
 
-          {isWinterTheme && (
-            <WinterMountainHorizon
-              className="winter-tab-header-mountains"
-              variant="light"
-              withStars
-            />
-          )}
+      {isWinterTheme && (
+        <WinterMountainHorizon
+          className="winter-tab-header-mountains"
+          variant="light"
+          withStars
+        />
+      )}
 
-          {/* ===== PREMIUM HEADER & TABS ===== */}
-          <div className={styles.headerWrapper}>
-            <div className={`${styles.headerGlow}${isWinterTheme ? " winter-tab-glow" : ""}`} />
+      {/* ===== PREMIUM HEADER & TABS (Always SSR-rendered so H1 is immediately visible to crawlers) ===== */}
+      <div className={styles.headerWrapper}>
+        <div className={`${styles.headerGlow}${isWinterTheme ? " winter-tab-glow" : ""}`} />
 
-            {/* Sub-tagline with animation */}
-            <motion.div
-              className={`${styles.subTagline}${isWinterTheme ? " winter-tab-subtagline" : ""}`}
-              style={{ fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif" }}
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-50px" }}
-              transition={{ duration: 0.7, ease: "easeOut" }}
-            >
-              <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
-              <h1 className={styles.subTaglineHeading}>{t("subTitle")}</h1>
-              <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
-            </motion.div>
+        {/* Sub-tagline with animation (starts visible so SSR H1 has no opacity: 0) */}
+        <motion.div
+          className={`${styles.subTagline}${isWinterTheme ? " winter-tab-subtagline" : ""}`}
+          style={{ fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif" }}
+          initial={false}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-50px" }}
+          transition={{ duration: 0.7, ease: "easeOut" }}
+        >
+          <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
+          <h1 className={styles.subTaglineHeading}>{t("subTitle")}</h1>
+          <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
+        </motion.div>
 
             {/* Main title with rich gradient & glow */}
             <motion.h2
@@ -391,7 +373,11 @@ export default function PopularProducts() {
             transition={{ duration: 1, delay: 0.6 }}
           />
 
-          {/* ===== SLIDER ===== */}
+          {loading ? (
+            <TabSliderCardsSkeleton />
+          ) : (
+            <>
+              {/* ===== SLIDER ===== */}
           <div className={`popularProductsGutter ${styles.sliderContainer} ${isUaeTheme ? styles.sliderContainerUae : isWinterTheme ? "winter-tab-slider" : ""}`}>
             <Swiper
               key={currentCategory}
@@ -680,8 +666,8 @@ export default function PopularProducts() {
               </Link>
             </div>
           </div>
-        </>
-      )}
+            </>
+          )}
     </section>
   );
 }
