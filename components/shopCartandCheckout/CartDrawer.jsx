@@ -80,13 +80,14 @@ export default function CartDrawer() {
         items[paidItemIndex].quantity = quantity;
       }
 
-      // Update the related gift item (exclude FOC gifts)
+      // Update the related gift item (exclude FOC and BOGO gifts)
       const giftItemIndex = items.findIndex(
         (item) =>
           item.product_id == id &&
           item.is_gift &&
           item.selection_rule != "least_expensive" &&
-          item.type !== "foc"
+          item.type !== "foc" &&
+          item.type !== "bogo"
       );
 
       if (giftItemIndex !== -1) {
@@ -104,13 +105,19 @@ export default function CartDrawer() {
   };
 
 
-  const removeItem = (id, uniqueKey = null) => {
+  const removeItem = (id, uniqueKey = null, isGift = false, campaign = null) => {
     setCartProducts((prev) =>
-      prev.filter((elm) =>
-        uniqueKey
-          ? elm.unique_key !== uniqueKey
-          : (elm.product_id !== id || elm.is_gift)
-      )
+      prev.filter((elm) => {
+        if (uniqueKey) return elm.unique_key !== uniqueKey;
+        if (isGift) {
+          return !(
+            Boolean(elm.is_gift) &&
+            String(elm.product_id) === String(id) &&
+            (campaign ? elm.campaign === campaign : true)
+          );
+        }
+        return elm.product_id !== id || elm.is_gift;
+      })
     );
   };
   useEffect(() => {
@@ -125,6 +132,27 @@ export default function CartDrawer() {
   );
 
   const subTotalPrice = (elm) => {
+    if (elm?.is_gift) {
+      const origPrice = Number(elm?.original_price ?? elm?.price ?? 0) * (Number(elm?.quantity) || 1);
+      return (
+        <span className="d-inline-flex align-items-baseline gap-2">
+          {origPrice > 0 && (
+            <span className="money price price-old" style={{ fontSize: "12px", color: "#9ca3af" }}>
+              {origPrice.toFixed(2)}{currency.symbol}
+            </span>
+          )}
+          <span
+            style={{
+              color: "#8a6422",
+              fontSize: "12px",
+              fontWeight: 500,
+            }}
+          >
+            {locale === "ar" ? "مجاناً" : "Complimentary"}
+          </span>
+        </span>
+      );
+    }
     const currentUTC = new Date(); // Current UTC time
     const currentGST = new Date(currentUTC.getTime() + (4 * 60 * 60 * 1000)); // Add 4 hours for GST
     const current_date_time = currentGST.toISOString().slice(0, 19).replace("T", " ");
@@ -141,9 +169,21 @@ export default function CartDrawer() {
     }
     let itemPrice = elm.price;
     if (isLoggedIn && couponDataContext && couponDataContext.code && couponDataContext.type === "customer") {
-      const validCoupon = promotionsContext.some((promo) =>
-        promo.buy_products.some((item) => item.product_id === elm.product_id)
-      ) && (
+      const isActivelyClaimingBogo =
+        Boolean(elm?.bogo_campaign) ||
+        cartProducts.some(
+          (g) =>
+            g?.is_gift &&
+            g?.type === "bogo" &&
+            promotionsContext.some(
+              (promo) =>
+                promo.campaign === g.campaign &&
+                (promo.buyProductIdSet
+                  ? promo.buyProductIdSet.has(String(elm.product_id))
+                  : promo.buy_products?.some((item) => String(item.product_id) === String(elm.product_id)))
+            )
+        );
+      const validCoupon = isActivelyClaimingBogo && (
           !couponDataContext.start_date ||
           !couponDataContext.end_date ||
           (new Date(current_date_time) >= new Date(couponDataContext.start_date) &&
@@ -263,11 +303,32 @@ export default function CartDrawer() {
                                   color: "#fff",
                                   fontSize: "10px",
                                   padding: "2px 6px",
-                                  marginLeft: "6px",
+                                  marginInlineStart: "6px",
                                   borderRadius: "3px",
                                 }}
                               >
                                 GIFT CARD
+                              </span>
+                            )}
+
+                            {elm.is_gift && (
+                              <span
+                                style={{
+                                  display: "inline-block",
+                                  border: "1px solid #dfd8ca",
+                                  background: "#faf9f7",
+                                  color: "#8a6422",
+                                  fontSize: "9.5px",
+                                  fontWeight: 600,
+                                  letterSpacing: "0.08em",
+                                  textTransform: "uppercase",
+                                  padding: "1px 6px",
+                                  marginInlineStart: "6px",
+                                  borderRadius: "2px",
+                                  verticalAlign: "middle",
+                                }}
+                              >
+                                {locale === "ar" ? "هدية" : "Gift"}
                               </span>
                             )}
                           </>
@@ -309,7 +370,14 @@ export default function CartDrawer() {
                   </div>
 
                   <button
-                    onClick={() => removeItem(elm.product_id, elm.unique_key)}
+                    onClick={() =>
+                      removeItem(
+                        elm.product_id,
+                        elm.unique_key,
+                        Boolean(elm.is_gift),
+                        elm.campaign
+                      )
+                    }
                     className="btn-close-xs position-absolute top-0 end-0 js-cart-item-remove"
                   ></button>
                 </div>

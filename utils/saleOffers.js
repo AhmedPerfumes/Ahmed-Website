@@ -5,18 +5,35 @@ import { isDiscountCurrentlyActive } from "@/components/common/ProductCard";
 /**
  * Sale page tabs: "Buy X Get Y", "Percentage Off" (discount_type === "percent"),
  * and "Flat Discount" (discount_type === "amount").
- * Each tab holds the ids of the products that belong to it; a tab with no products is omitted.
+ *
+ * For store-wide multi-category BOGO campaigns (> 30 buy items), highlights the
+ * eligible Free Gift reward items (e.g. Online Exclusives) rather than flooding
+ * the Sale filter tab with the entire catalog.
  */
 export const buildOffers = ({ products = [], bogoCampaigns = [] }) => {
   const known = new Set(products.map((p) => String(p.product_id)));
 
   const bogoIds = new Set();
-  bogoCampaigns.forEach((c) =>
-    c.buy_products.forEach((p) => {
+  bogoCampaigns.forEach((c) => {
+    if (c.isGiftPoolMode && !c.showBuyCardBadge && c.freeProductIdSet?.size) {
+      c.freeProductIdSet.forEach((id) => {
+        if (known.has(String(id))) bogoIds.add(String(id));
+      });
+      return;
+    }
+
+    if (c.buyProductIdSet?.size) {
+      c.buyProductIdSet.forEach((id) => {
+        if (known.has(String(id))) bogoIds.add(String(id));
+      });
+      return;
+    }
+
+    (c.buy_products || []).forEach((p) => {
       const id = String(p.product_id);
       if (known.has(id)) bogoIds.add(id);
-    })
-  );
+    });
+  });
 
   const percentDiscountIds = new Set();
   const amountDiscountIds = new Set();

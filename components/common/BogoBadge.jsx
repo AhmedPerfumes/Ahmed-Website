@@ -2,32 +2,37 @@
 
 import React from "react";
 import he from "he";
-import { useBogoCampaigns, getCampaignForProduct } from "@/utils/bogo";
+import { useBogoCampaigns, getBadgeInfoForProduct } from "@/utils/bogo";
 import { useUaeTheme } from "@/utils/uaeTheme";
 
 /**
- * Small Buy X Get Y badge for product tiles (related / family sliders).
- * Shows the promotion name; renders nothing when the product is not in an active campaign.
- * Place it inside a `position: relative` image wrapper.
- *
- * @param productId  product to check
- * @param stacked    true when a Sale badge is already shown at the top-left, so this sits below it
- * @param getLabel   optional (buy, get) => string used when the promotion has no name. It is passed
- *                   in (not translated here) so this works on pages without the next-intl provider.
+ * Small Buy X Get Y / Free Gift Eligible badge for product tiles (related / family sliders).
+ * Suppresses noisy badges across 200+ items on site-wide Buy pools while highlighting
+ * eligible Free Gift reward items (e.g. Online Exclusives).
  */
 export default function BogoBadge({ productId, stacked = false, getLabel }) {
   const campaigns = useBogoCampaigns();
-  const campaign = getCampaignForProduct(campaigns, productId);
+  const badgeInfo = getBadgeInfoForProduct(campaigns, productId);
   const isUaeTheme = useUaeTheme();
 
-  if (!campaign) return null;
+  if (!badgeInfo) return null;
 
-  const labelText = campaign.name
-    ? he.decode(campaign.name)
-    : (getLabel || ((b, g) => `Buy ${b} Get ${g} Free`))(
-        Number(campaign.buy_quantity) || 1,
-        Number(campaign.get_quantity) || 1
-      );
+  const { campaign, role } = badgeInfo;
+  const isArabicDoc =
+    typeof document !== "undefined" &&
+    document.documentElement?.dir === "rtl";
+
+  const labelText =
+    role === "free_gift"
+      ? isArabicDoc
+        ? "هدية مجانية مع العرض"
+        : "Free Gift Eligible"
+      : campaign.name
+      ? he.decode(campaign.name)
+      : (getLabel || ((b, g) => `Buy ${b} Get ${g} Free`))(
+          Number(campaign.buy_quantity) || 1,
+          Number(campaign.get_quantity) || 1
+        );
 
   if (isUaeTheme) {
     return (
@@ -51,12 +56,12 @@ export default function BogoBadge({ productId, stacked = false, getLabel }) {
         insetInlineStart: "8px",
         zIndex: 3,
         maxWidth: "calc(100% - 16px)",
-        backgroundColor: "#D4AF37",
-        color: "#fff",
+        backgroundColor: "#E5C158",
+        color: "#1F1A12",
         padding: "3px 8px",
         borderRadius: "3px",
         fontSize: "0.625rem",
-        fontWeight: 600,
+        fontWeight: 700,
         lineHeight: 1.4,
         pointerEvents: "none",
       }}

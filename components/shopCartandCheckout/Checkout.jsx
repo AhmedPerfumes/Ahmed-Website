@@ -239,7 +239,9 @@ export default function Checkout() {
     emirates: "",
   });
   const [forceFocGiftPopup, setForceFocGiftPopup] = useState(false);
+  const [resumeAfterBogoGate, setResumeAfterBogoGate] = useState(false);
   const [resumeOrderAfterFoc, setResumeOrderAfterFoc] = useState(false);
+  const [allowFocAutoPopup, setAllowFocAutoPopup] = useState(false);
   const [focGiftEligibility, setFocGiftEligibility] = useState({
     isEligible: false,
     giftsNeeded: 0,
@@ -266,6 +268,8 @@ export default function Checkout() {
   const executeStoreOrderRef = useRef(null);
   const focFeatureRef = useRef(null);
   const isCheckingFocRef = useRef(false);
+  const bogoFeatureRef = useRef(null);
+  const isCheckingBogoRef = useRef(false);
 
   const t = useTranslations("Tabby");
   const {
@@ -447,7 +451,7 @@ export default function Checkout() {
 
   useEffect(() => {
     return () => {
-      removeGiftFromCartRef.current();
+      removeGiftFromCartRef.current(null, null, "foc");
     };
   }, []);
 
@@ -456,9 +460,21 @@ export default function Checkout() {
     const hasBogoRegularItems = cartProducts.some(
       (item) =>
         !item.is_gift &&
-        promotionsContext.some((promo) =>
-          promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
-        )
+        (Boolean(item.bogo_campaign) ||
+          cartProducts.some(
+            (g) =>
+              g?.is_gift &&
+              g?.type === "bogo" &&
+              promotionsContext.some(
+                (promo) =>
+                  promo.campaign === g.campaign &&
+                  (promo.buyProductIdSet
+                    ? promo.buyProductIdSet.has(String(item.product_id))
+                    : promo.buy_products?.some(
+                        (buyItem) => String(buyItem.product_id) === String(item.product_id)
+                      ))
+              )
+          ))
     );
 
     if (!hasBogoRegularItems) {
@@ -1441,9 +1457,22 @@ export default function Checkout() {
       : formData.billingAddress.email || "";
 
     const eligibleItems = cartProducts.filter((item) => {
-      const isBogoProduct = promotionsContext.some((promo) =>
-        promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
-      );
+      const isBogoProduct =
+        Boolean(item.bogo_campaign) ||
+        cartProducts.some(
+          (g) =>
+            g?.is_gift &&
+            g?.type === "bogo" &&
+            promotionsContext.some(
+              (promo) =>
+                promo.campaign === g.campaign &&
+                (promo.buyProductIdSet
+                  ? promo.buyProductIdSet.has(String(item.product_id))
+                  : promo.buy_products?.some(
+                      (buyItem) => String(buyItem.product_id) === String(item.product_id)
+                    ))
+            )
+        );
       return (
         !item.discount &&
         !isBogoProduct &&
@@ -1522,9 +1551,22 @@ export default function Checkout() {
       }
 
       const updatedCartProducts = cartProducts.map((item) => {
-        const isBogoProduct = promotionsContext.some((promo) =>
-          promo.buy_products.some((buyItem) => buyItem.product_id === item.product_id)
-        );
+        const isBogoProduct =
+          Boolean(item.bogo_campaign) ||
+          cartProducts.some(
+            (g) =>
+              g?.is_gift &&
+              g?.type === "bogo" &&
+              promotionsContext.some(
+                (promo) =>
+                  promo.campaign === g.campaign &&
+                  (promo.buyProductIdSet
+                    ? promo.buyProductIdSet.has(String(item.product_id))
+                    : promo.buy_products?.some(
+                        (buyItem) => String(buyItem.product_id) === String(item.product_id)
+                      ))
+              )
+          );
         const isEligible =
           !item.discount && !isBogoProduct && !item.is_gift && !isGiftSetItem(item);
         return {
@@ -1822,9 +1864,16 @@ export default function Checkout() {
 
   const renderSummaryItemPrice = (elm) => {
     if (elm.is_gift) {
+      const origVal =
+        Number(elm.original_price ?? elm.price ?? 0) * (Number(elm.quantity) || 1);
       return (
         <div className={styles.summaryItemPriceCol}>
           <span className={styles.summaryGiftNote}>{isRtl ? "هدية مجانية" : "Free gift"}</span>
+          {origVal > 0 && (
+            <span className={styles.priceOld}>
+              {origVal.toFixed(2)} {currency.symbol}
+            </span>
+          )}
         </div>
       );
     }
@@ -1944,6 +1993,22 @@ export default function Checkout() {
           is_gift: true,
           type: "bogo",
           campaign: item.bogo_campaign,
+        });
+      } else if (item.is_gift) {
+        mapped.push({
+          product_id: item.product_id,
+          product_name: item.product_name,
+          quantity: item.quantity,
+          product_qty: item.product_qty ?? null,
+          ...(item.added_at ? { added_at: item.added_at } : {}),
+          category_name: item.category_name,
+          subcategory_name: item.subcategory_name,
+          collection_name: item.collection_name || null,
+          coupon: [],
+          discount: null,
+          is_gift: true,
+          type: item.type || "foc",
+          campaign: item.campaign || null,
         });
       } else {
         mapped.push({
@@ -2226,6 +2291,63 @@ export default function Checkout() {
 
   executeStoreOrderRef.current = executeStoreOrder;
 
+  const verifyFocGateAndProceed = async () => {
+    if (isCheckingFocRef.current) return;
+    if (focFeatureRef.current?.verifyBeforePlaceOrder) {
+      isCheckingFocRef.current = true;
+      try {
+        const focCheck = await focFeatureRef.current.verifyBeforePlaceOrder();
+        if (!focCheck.canProceed) {
+          setForceFocGiftPopup(true);
+          toast.warn(
+            isRtl
+              ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
+              : "Select your free gift before placing your order.",
+            {
+              position: "bottom-right",
+              autoClose: 6000,
+              closeOnClick: false,
+            }
+          );
+          return;
+        }
+        if (focCheck.cartMutated) {
+          setResumeOrderAfterFoc(true);
+          return;
+        }
+      } finally {
+        isCheckingFocRef.current = false;
+      }
+    } else if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
+      setForceFocGiftPopup(true);
+      toast.warn(
+        isRtl
+          ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
+          : "Select your free gift before placing your order.",
+        {
+          position: "bottom-right",
+          autoClose: 6000,
+          closeOnClick: false,
+        }
+      );
+      return;
+    }
+
+    if (selectedOption === "cod") {
+      setCodCountdown(COD_AUTO_CONFIRM_SECONDS);
+      setShowCodConfirmModal(true);
+      return;
+    }
+
+    executeStoreOrderRef.current?.();
+  };
+
+  useEffect(() => {
+    if (!resumeAfterBogoGate) return;
+    setResumeAfterBogoGate(false);
+    verifyFocGateAndProceed();
+  }, [resumeAfterBogoGate]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!resumeOrderAfterFoc) return;
     setResumeOrderAfterFoc(false);
@@ -2367,18 +2489,21 @@ export default function Checkout() {
 
     setFieldErrors({});
 
-    // Free Gift Gate (re-checks live stock so 0/low-stock gifts auto-resolve without trapping user)
-    if (isCheckingFocRef.current) return;
-    if (focFeatureRef.current?.verifyBeforePlaceOrder) {
-      isCheckingFocRef.current = true;
+    // BOGO Gift-Pool Gate (verifies live gift stock & prompts if an unlocked BOGO gift hasn't been picked)
+    if (isCheckingBogoRef.current) return;
+    if (bogoFeatureRef.current?.verifyBeforePlaceOrder) {
+      isCheckingBogoRef.current = true;
       try {
-        const focCheck = await focFeatureRef.current.verifyBeforePlaceOrder();
-        if (!focCheck.canProceed) {
-          setForceFocGiftPopup(true);
+        const bogoCheck = await bogoFeatureRef.current.verifyBeforePlaceOrder();
+        if (!bogoCheck.canProceed) {
           toast.warn(
-            isRtl
-              ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
-              : "Select your free gift before placing your order.",
+            bogoCheck.reason === "oos"
+              ? isRtl
+                ? "نفد مخزون الهدية المختارة للتو. يرجى اختيار هدية مجانية بديلة."
+                : "Your selected free gift just went out of stock. Please choose another free gift."
+              : isRtl
+              ? "لديك هدية مجانية متاحة ضمن العرض! يرجى اختيارها قبل إتمام الطلب."
+              : "You unlocked a free gift! Please choose it before placing your order.",
             {
               position: "bottom-right",
               autoClose: 6000,
@@ -2387,36 +2512,17 @@ export default function Checkout() {
           );
           return;
         }
-        if (focCheck.cartMutated) {
-          setResumeOrderAfterFoc(true);
+        if (bogoCheck.cartMutated) {
+          setResumeAfterBogoGate(true);
           return;
         }
       } finally {
-        isCheckingFocRef.current = false;
+        isCheckingBogoRef.current = false;
       }
-    } else if (focGiftEligibility.isEligible && focGiftEligibility.giftsNeeded > 0) {
-      setForceFocGiftPopup(true);
-      toast.warn(
-        isRtl
-          ? "لديك هدية مجانية متاحة. يرجى اختيارها قبل إتمام الطلب."
-          : "Select your free gift before placing your order.",
-        {
-          position: "bottom-right",
-          autoClose: 6000,
-          closeOnClick: false,
-        }
-      );
-      return;
     }
 
-    // COD Intentional Blocker: open Confirm Cash Order modal (with 8s auto-approve timer)
-    if (selectedOption === "cod") {
-      setCodCountdown(COD_AUTO_CONFIRM_SECONDS);
-      setShowCodConfirmModal(true);
-      return;
-    }
-
-    executeStoreOrder();
+    // Free Gift Gate (checked right after BOGO gate passes)
+    await verifyFocGateAndProceed();
   }
 
   if (isMenuLoading) {
@@ -2707,11 +2813,6 @@ export default function Checkout() {
     <div className={styles.checkoutRoot} dir={isRtl ? "rtl" : "ltr"}>
       {cartProducts.length ? (
         <>
-          <div className={styles.promoBannerWrap}>
-            <BogoProgress hiddenUnlockedCampaigns={overlappingBogoCampaigns} />
-          </div>
-          <BogoFeature onOverlappingCampaignsChange={setOverlappingBogoCampaigns} />
-
           <form
             ref={checkoutFormRef}
             onSubmit={handleFormSubmit}
@@ -3942,12 +4043,26 @@ export default function Checkout() {
 
               {/* 30% Sticky Desktop Column */}
               <aside className={styles.asideCol}>
-                {/* Order Summary */}
+                {/* Order Summary & Promotional Gift Pickers (BOGO stacked above Free Samples) */}
                 <div className={styles.summaryBlock}>
+                  <BogoProgress
+                    hiddenUnlockedCampaigns={overlappingBogoCampaigns}
+                    hideGiftPickerCta={true}
+                    variant="foc"
+                  />
+
+                  <BogoFeature
+                    ref={bogoFeatureRef}
+                    autoPopup={true}
+                    onOverlappingCampaignsChange={setOverlappingBogoCampaigns}
+                    onBogoAutoPopupGateChange={setAllowFocAutoPopup}
+                    onProceedOrder={() => setResumeAfterBogoGate(true)}
+                  />
+
                   <FreeGiftFeature
                     ref={focFeatureRef}
                     couponData={couponData}
-                    autoPopup={true}
+                    autoPopup={allowFocAutoPopup}
                     forcedOpen={forceFocGiftPopup}
                     onForcedClose={() => setForceFocGiftPopup(false)}
                     onProceedOrder={() => {

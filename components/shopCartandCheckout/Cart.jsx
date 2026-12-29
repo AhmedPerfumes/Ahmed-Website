@@ -111,14 +111,15 @@ const getItemPricing = (elm, currentDateTime) => {
   const basePrice = Number(elm?.price || 0);
 
   if (elm?.is_gift) {
+    const origPrice = Number(elm?.original_price ?? elm?.price ?? 0);
     return {
       isGift: true,
       hasDiscount: false,
       unitCurrent: 0,
-      unitOriginal: basePrice,
+      unitOriginal: origPrice,
       lineCurrent: 0,
-      lineOriginal: basePrice * qty,
-      hasLineStrike: basePrice > 0,
+      lineOriginal: origPrice * qty,
+      hasLineStrike: origPrice > 0,
       bogoFreeQty: 0,
     };
   }
@@ -212,7 +213,7 @@ export default function Cart() {
 
   useEffect(() => {
     setCouponDataContext(null);
-    removeGiftFromCart();
+    removeGiftFromCart(null, null, "foc");
   }, []);
 
   useEffect(() => {
@@ -293,7 +294,8 @@ export default function Cart() {
           elm.product_id == id &&
           elm.is_gift &&
           elm.selection_rule !== "least_expensive" &&
-          elm.type !== "foc"
+          elm.type !== "foc" &&
+          elm.type !== "bogo"
       );
 
       if (giftItemIndex !== -1) {
@@ -317,12 +319,20 @@ export default function Cart() {
     }
   };
 
-  const removeItem = (id, uniqueKey = null) => {
+  const removeItem = (id, uniqueKey = null, isGift = false, campaign = null) => {
     setError(null);
     setCartProducts((prev) =>
-      prev.filter((elm) =>
-        uniqueKey ? elm.unique_key !== uniqueKey : elm.product_id !== id || elm.is_gift
-      )
+      prev.filter((elm) => {
+        if (uniqueKey) return elm.unique_key !== uniqueKey;
+        if (isGift) {
+          return !(
+            Boolean(elm.is_gift) &&
+            String(elm.product_id) === String(id) &&
+            (campaign ? elm.campaign === campaign : true)
+          );
+        }
+        return elm.product_id !== id || elm.is_gift;
+      })
     );
   };
 
@@ -529,7 +539,12 @@ export default function Cart() {
                                 type="button"
                                 className={styles.mobileRemoveBtn}
                                 onClick={() =>
-                                  removeItem(elm.product_id, elm.unique_key)
+                                  removeItem(
+                                    elm.product_id,
+                                    elm.unique_key,
+                                    Boolean(elm.is_gift),
+                                    elm.campaign
+                                  )
                                 }
                                 aria-label={
                                   isRtl
@@ -581,9 +596,16 @@ export default function Cart() {
                             {/* Mobile Unit Price */}
                             <div className={styles.mobileUnitPrice}>
                               {pricing.isGift ? (
-                                <span className={styles.priceFree}>
-                                  {isRtl ? "مجاني" : "Free"}
-                                </span>
+                                <>
+                                  <span className={styles.priceFree}>
+                                    {isRtl ? "مجاني" : "Free"}
+                                  </span>
+                                  {pricing.unitOriginal > 0 && (
+                                    <span className={styles.priceOld}>
+                                      {pricing.unitOriginal.toFixed(2)} {currency.symbol}
+                                    </span>
+                                  )}
+                                </>
                               ) : pricing.hasDiscount ? (
                                 <>
                                   <span className={styles.priceSale}>
@@ -605,9 +627,16 @@ export default function Cart() {
                         {/* Desktop Unit Price Column */}
                         <div className={styles.unitPriceCell}>
                           {pricing.isGift ? (
-                            <span className={styles.priceFree}>
-                              {isRtl ? "مجاني" : "Free"}
-                            </span>
+                            <>
+                              <span className={styles.priceFree}>
+                                {isRtl ? "مجاني" : "Free"}
+                              </span>
+                              {pricing.unitOriginal > 0 && (
+                                <span className={styles.priceOld}>
+                                  {pricing.unitOriginal.toFixed(2)} {currency.symbol}
+                                </span>
+                              )}
+                            </>
                           ) : pricing.hasDiscount ? (
                             <>
                               <span className={styles.priceSale}>
@@ -675,9 +704,16 @@ export default function Cart() {
 
                           <div className={styles.subtotalCell}>
                             {pricing.isGift ? (
-                              <span className={styles.priceFree}>
-                                {isRtl ? "مجاني" : "Free"}
-                              </span>
+                              <>
+                                <span className={styles.priceFree}>
+                                  {isRtl ? "مجاني" : "Free"}
+                                </span>
+                                {pricing.hasLineStrike && (
+                                  <span className={styles.priceOld}>
+                                    {pricing.lineOriginal.toFixed(2)} {currency.symbol}
+                                  </span>
+                                )}
+                              </>
                             ) : (
                               <>
                                 <span className={styles.priceCurrent}>
@@ -698,7 +734,14 @@ export default function Cart() {
                           <button
                             type="button"
                             className={styles.desktopRemoveBtn}
-                            onClick={() => removeItem(elm.product_id, elm.unique_key)}
+                            onClick={() =>
+                              removeItem(
+                                elm.product_id,
+                                elm.unique_key,
+                                Boolean(elm.is_gift),
+                                elm.campaign
+                              )
+                            }
                             aria-label={
                               isRtl ? `إزالة ${decodedName}` : `Remove ${decodedName}`
                             }
