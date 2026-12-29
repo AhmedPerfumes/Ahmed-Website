@@ -8,7 +8,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
 import { useContextElement } from "@/context/Context";
 import LabelIcon from "@/components/labels/LabelIcon";
-import { useBogoCampaigns, getCampaignForProduct } from "@/utils/bogo";
+import { useBogoCampaigns, getBadgeInfoForProduct } from "@/utils/bogo";
 import { useUaeTheme } from "@/utils/uaeTheme";
 import { Skeleton } from "@mui/material";
 import {
@@ -513,10 +513,11 @@ export default function ProductCard({
 
   const bogoCampaigns = useBogoCampaigns();
   const isUaeTheme = useUaeTheme();
-  const bogoCampaign = useMemo(
-    () => getCampaignForProduct(bogoCampaigns, elm?.product_id),
+  const bogoBadgeInfo = useMemo(
+    () => getBadgeInfoForProduct(bogoCampaigns, elm?.product_id),
     [bogoCampaigns, elm?.product_id]
   );
+  const bogoCampaign = bogoBadgeInfo?.campaign || null;
 
   const [isDiscountExpired, setIsDiscountExpired] = useState(false);
 
@@ -772,13 +773,16 @@ export default function ProductCard({
                       ? { top: "38px" }
                       : undefined
                     : {
-                        backgroundColor: "#D4AF37",
-                        color: "#fff",
+                        backgroundColor: "#E5C158",
+                        color: "#1F1A12",
+                        fontWeight: 700,
                         ...(isDiscountActive ? { top: "34px" } : {}),
                       }
                 }
               >
-                {bogoCampaign.name
+                {bogoBadgeInfo?.role === "free_gift"
+                  ? t("Free Gift Eligible")
+                  : bogoCampaign.name
                   ? he.decode(bogoCampaign.name)
                   : t("Buy {buy} Get {get} Free", {
                     buy: Number(bogoCampaign.buy_quantity) || 1,

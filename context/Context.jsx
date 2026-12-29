@@ -134,11 +134,26 @@ const cartReducer = (state, action) => {
       const filteredProducts = state.products.filter((p) => {
         if (!p.is_gift) return true;
         // If no specific parameters passed, remove all gifts
-        if (!action.payload?.productId && !action.payload?.campaign) return false;
+        if (
+          !action.payload?.productId &&
+          !action.payload?.campaign &&
+          !action.payload?.giftType
+        ) {
+          return false;
+        }
         // If parameters passed, remove matching gift
-        const matchId = action.payload.productId ? p.product_id === action.payload.productId : true;
-        const matchCampaign = action.payload.campaign ? p.campaign === action.payload.campaign : true;
-        return !(matchId && matchCampaign);
+        const matchId = action.payload.productId
+          ? String(p.product_id) === String(action.payload.productId)
+          : true;
+        const matchCampaign = action.payload.campaign
+          ? p.campaign === action.payload.campaign
+          : true;
+        const matchType = action.payload.giftType
+          ? action.payload.giftType === "foc"
+            ? p.type !== "bogo"
+            : p.type === action.payload.giftType
+          : true;
+        return !(matchId && matchCampaign && matchType);
       });
       return {
         ...state,
@@ -364,10 +379,26 @@ export default function Context({ children }) {
 
       // 3) Coupon discount (either product-level coupon flag or active coupon context)
       const hasProductCoupon = Boolean(product?.is_coupon);
+      const isActivelyClaimingBogo =
+        Boolean(product?.bogo_campaign) ||
+        state.products.some(
+          (g) =>
+            g?.is_gift &&
+            g?.type === "bogo" &&
+            promotionsContext.some(
+              (promo) =>
+                promo.campaign === g.campaign &&
+                (promo.buyProductIdSet
+                  ? promo.buyProductIdSet.has(String(product.product_id))
+                  : promo.buy_products?.some(
+                      (item) => String(item.product_id) === String(product.product_id)
+                    ))
+            )
+        );
       const isContextCouponActive = Boolean(
         isCustomerCoupon &&
         !product.discount &&
-        !promotionsContext.some((promo) => promo.buy_products?.some((item) => item.product_id === product.product_id))
+        !isActivelyClaimingBogo
       );
 
       if (hasProductCoupon || isContextCouponActive) {
@@ -715,13 +746,13 @@ export default function Context({ children }) {
     });
   };
 
-  const removeGiftFromCart = (productId = null, campaign = null) => {
+  const removeGiftFromCart = (productId = null, campaign = null, giftType = null) => {
     // Only block specific gift removal if processing, allow full cleanup calls
     if (state.isProcessing && (productId || campaign)) {
       return;
     }
     dispatch({ type: 'SET_PROCESSING', payload: true });
-    dispatch({ type: 'REMOVE_GIFT', payload: { productId, campaign } });
+    dispatch({ type: 'REMOVE_GIFT', payload: { productId, campaign, giftType } });
   };
 
   const removeProduct = (productId, uniqueKey = null) => {

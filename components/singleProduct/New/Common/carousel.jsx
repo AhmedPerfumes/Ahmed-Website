@@ -12,7 +12,7 @@ import Badge from "./Badge";
 import he from "he";
 import { useLocale, useTranslations } from "next-intl";
 import { ProductCardCountdown, isDiscountCurrentlyActive } from "@/components/common/ProductCard";
-import { useBogoCampaigns, getCampaignForProduct } from "@/utils/bogo";
+import { useBogoCampaigns, getCampaignForProduct, isProductInBogoFreePool } from "@/utils/bogo";
 
 const Carousel = ({ images, activeIndex, setActiveIndex, product }) => {
     const swiperRef = useRef(null);
@@ -43,7 +43,12 @@ const Carousel = ({ images, activeIndex, setActiveIndex, product }) => {
         );
 
     const bogoCampaigns = useBogoCampaigns();
-    const bogoCampaign = getCampaignForProduct(bogoCampaigns, product?.product_id);
+    const bogoCampaign = getCampaignForProduct(bogoCampaigns, product?.product_id, {
+        includeWideBuyPool: true,
+    });
+    const isFreeGiftPoolItem = Boolean(
+        bogoCampaign && isProductInBogoFreePool(bogoCampaign, product?.product_id)
+    );
     const showBogoBadge = Boolean(bogoCampaign) && Number(product?.product_qty) > 0;
 
     useEffect(() => {
@@ -158,17 +163,19 @@ const Carousel = ({ images, activeIndex, setActiveIndex, product }) => {
                     {showBogoBadge && (
                         <div
                             style={{
-                                backgroundColor: "#D4AF37",
-                                color: "#fff",
+                                backgroundColor: "#E5C158",
+                                color: "#1F1A12",
                                 padding: "5px 12px",
-                                borderRadius: "3px",
+                                borderRadius: "4px",
                                 fontSize: "12px",
-                                fontWeight: 600,
+                                fontWeight: 700,
                                 letterSpacing: "0.3px",
-                                boxShadow: "0 4px 12px rgba(212,175,55,0.3)",
+                                boxShadow: "0 4px 12px rgba(212,175,55,0.28)",
                             }}
                         >
-                            {bogoCampaign.name
+                            {isFreeGiftPoolItem
+                                ? t("Free Gift Eligible")
+                                : bogoCampaign.name
                                 ? he.decode(bogoCampaign.name)
                                 : t("Buy {buy} Get {get} Free", {
                                     buy: Number(bogoCampaign.buy_quantity) || 1,
