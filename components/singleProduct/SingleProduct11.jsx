@@ -12,6 +12,7 @@ import React, { useEffect, useState } from "react";
 // import he from 'he';
 // import ProductDescription from "./New/ProductInfoTabs/ProductDescription";
 import { useContextElement } from "@/context/Context";
+import { authFetch } from "@/lib/apiClient";
 import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from '@/context/MenuContext';
 import Base from "./New/base";
@@ -38,7 +39,7 @@ export default function SingleProduct11({ category, subcategory, product: initia
       if (!initialProduct?.product_id) return;
 
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/products/live-status`, {
+        const response = await authFetch("api/products/live-status", {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
@@ -46,7 +47,8 @@ export default function SingleProduct11({ category, subcategory, product: initia
           },
           body: JSON.stringify({ 
             product_ids: [initialProduct.product_id] 
-          })
+          }),
+          cache: 'no-store',
         });
 
         if (!response.ok) return;
@@ -62,7 +64,7 @@ export default function SingleProduct11({ category, subcategory, product: initia
             product_qty: liveItem.product_qty,        // Live Stock
             price: liveItem.price,                    // Live Price
             sale_price: liveItem.sale_price,          // Live Sale Price
-            discount: liveItem.discount,              // Live Discount
+            discount: liveItem.discount ?? null,      // Live Discount (supports customer Testing Gate)
             maximum_order_quantity: liveItem.maximum_order_quantity
           }));
         }
@@ -72,6 +74,14 @@ export default function SingleProduct11({ category, subcategory, product: initia
     };
 
     fetchLiveStatus();
+
+    const handleAuthSync = () => {
+      fetchLiveStatus();
+    };
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", handleAuthSync);
+      window.addEventListener("user-logged-out", handleAuthSync);
+    }
 
     // ---- GA4 view_item (TikTok listener auto-maps to ttq ViewContent) ----
     try {
@@ -95,6 +105,12 @@ export default function SingleProduct11({ category, subcategory, product: initia
       }
     } catch (e) { /* tracking errors must never break product page */ }
 
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", handleAuthSync);
+        window.removeEventListener("user-logged-out", handleAuthSync);
+      }
+    };
   }, [initialProduct?.product_id]);
 
 

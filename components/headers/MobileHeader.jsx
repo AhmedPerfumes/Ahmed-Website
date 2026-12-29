@@ -16,6 +16,7 @@ import User from "./components/User";
 
 import { useUser } from "../../context/UserContext";
 import { useContextElement } from "@/context/Context";
+import { authFetch } from "@/lib/apiClient";
 import { renderPrice } from "@/utlis/priceRenderer";
 import { IoLocationOutline } from "react-icons/io5";
 import { IoReorderTwoSharp } from "react-icons/io5";
@@ -84,8 +85,9 @@ export default function MobileHeader() {
 
       setIsSearching(true);
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}api/search-suggestions?keyword=${searchKeyWord}`
+        const response = await authFetch(
+          `api/search-suggestions?keyword=${encodeURIComponent(searchKeyWord)}`,
+          { cache: "no-store" }
         );
         const result = await response.json();
         if (result.success) {

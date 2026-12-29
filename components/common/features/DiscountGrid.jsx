@@ -7,6 +7,7 @@ import Pagination2 from "@/components/common/Pagination2";
 import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
 import { useShopFilter } from "@/context/ShopFilterContext";
+import { authFetch } from "@/lib/apiClient";
 import Link from "next/link";
 import {
   removeSpecialCharactersAndAmp,
@@ -113,14 +114,12 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
 
       setLoading(true);
       try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}api/allProducts`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ page: 1, limit: 1000 }),
-          }
-        );
+        const response = await authFetch("api/allProducts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page: 1, limit: 1000 }),
+          cache: "no-store",
+        });
         const result = await response.json();
         const data = result.data || [];
         const norm = data.map((p) => ({ ...p, price: Number(p.price) }));
@@ -137,7 +136,7 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
     };
 
     getAllProducts();
-  }, [setRawProducts]); // Only fetch if context is empty
+  }, [setRawProducts, rawProducts.length]); // Re-fetches when context resets on auth change
 
 
 

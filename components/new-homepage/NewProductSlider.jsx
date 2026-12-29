@@ -8,6 +8,7 @@ import { Autoplay, Navigation, Pagination, EffectFade } from "swiper/modules";
 import gsap from "gsap";
 import { useContextElement } from "@/context/Context";
 import { useMenu } from "@/context/MenuContext";
+import { authFetch } from "@/lib/apiClient";
 import { formatPrice } from "@/utils/shop";
 import { useWinterTheme } from "@/utils/winterTheme";
 import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
@@ -144,7 +145,7 @@ const MasterPerfumerGallery = () => {
 
                 // 2. If no dedicated slider data, fetch from getBestSelling
                 if (mapped.length === 0) {
-                    const res = await fetch(`${apiBase}api/getBestSelling`);
+                    const res = await authFetch("api/getBestSelling", { cache: "no-store" });
                     if (res.ok) {
                         const json = await res.json();
                         if (json && typeof json === "object") {

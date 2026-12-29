@@ -4,6 +4,8 @@ import { Navigation, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { useContextElement } from '@/context/Context';
 import { useMenu } from '@/context/MenuContext';
+import { useUser } from '@/context/UserContext';
+import { loadBogoCampaigns, clearBogoCampaignCache } from '@/utils/bogo';
 import { useLocale } from 'next-intl';
 import he from 'he';
 import "swiper/css";
@@ -224,6 +226,10 @@ const swiperOptions = {
 const BOGOFeature = ({ onOverlappingCampaignsChange }) => {
   const { cartProducts, setCartProducts, setPromotionsContext } = useContextElement();
   const { currency } = useMenu();
+  const userCtx = useUser();
+  const userId = userCtx?.user?.id ?? null;
+  const isLoggedIn = Boolean(userCtx?.isLoggedIn);
+  const authLoading = Boolean(userCtx?.authLoading);
   const locale = useLocale();
   const isArabic = locale === 'ar';
   const currencySymbol = currency?.symbol || 'AED';
@@ -286,32 +292,55 @@ const BOGOFeature = ({ onOverlappingCampaignsChange }) => {
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ✅ Fetch BOGO promotion rules
+  // ✅ Fetch BOGO promotion rules (auth-aware via apiClient for Testing Gate)
   useEffect(() => {
-    const fetchBogoRules = async () => {
+    let active = true;
+
+    const fetchBogoRules = async (forceRefresh = true) => {
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}api/bogoProducts`);
-        if (!response.ok) throw new Error('Failed to fetch bogoProducts');
-        const data = await response.json();
-        const validPromotions = (data.bogoProducts || []).filter(
-          (promo) => promo.campaign && promo.buy_products
-        ).map(promo => ({
-          ...promo,
-          free_products: promo.free_products && promo.free_products.length > 0
-            ? promo.free_products
-            : promo.buy_products
-        }));
+        const rawList = await loadBogoCampaigns({ forceRefresh });
+        if (!active) return;
+        const validPromotions = (rawList || [])
+          .filter((promo) => promo.campaign && promo.buy_products)
+          .map((promo) => ({
+            ...promo,
+            free_products:
+              promo.free_products && promo.free_products.length > 0
+                ? promo.free_products
+                : promo.buy_products,
+          }));
         setPromotions(validPromotions);
         setPromotionsContext(validPromotions);
       } catch (error) {
+        if (!active) return;
         setPromotions([]);
         setPromotionsContext([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
-    fetchBogoRules();
-  }, [setPromotionsContext]);
+
+    fetchBogoRules(true);
+
+    const handleAuthChange = () => fetchBogoRules(true);
+    const handleLogout = () => {
+      clearBogoCampaignCache();
+      fetchBogoRules(true);
+    };
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('auth-token-changed', handleAuthChange);
+      window.addEventListener('user-logged-out', handleLogout);
+    }
+
+    return () => {
+      active = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('auth-token-changed', handleAuthChange);
+        window.removeEventListener('user-logged-out', handleLogout);
+      }
+    };
+  }, [setPromotionsContext, userId, isLoggedIn, authLoading]);
 
   // ✅ Clean non-special products ONCE after promotions load
   useEffect(() => {
@@ -377,12 +406,25 @@ const BOGOFeature = ({ onOverlappingCampaignsChange }) => {
   //    whichever offer saves the customer more.
   // ═══════════════════════════════════════════════════════════════════
   useEffect(() => {
-    if (loading || !promotions.length) return;
+    if (loading) return;
 
     const timer = setTimeout(() => {
       let updatedCart = cartProducts.map((item) => ({ ...item }));
       let cartChanged = false;
       const nowStr = getCurrentGSTDateTime();
+      const activeCampaignSet = new Set(promotions.map((p) => p.campaign).filter(Boolean));
+
+      // Clean up any BOGO flags belonging to campaigns that are no longer active/visible (e.g. after logout from a test-gated promotion)
+      updatedCart.forEach((item, idx) => {
+        if (item.bogo_campaign && !activeCampaignSet.has(item.bogo_campaign)) {
+          const { bogo_free_qty, bogo_campaign, _original_discount, ...rest } = item;
+          updatedCart[idx] = {
+            ...rest,
+            discount: _original_discount || rest.discount,
+          };
+          cartChanged = true;
+        }
+      });
 
       promotions.forEach((promo) => {
         const { campaign } = promo;

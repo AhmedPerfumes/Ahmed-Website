@@ -19,6 +19,8 @@ import CollapsibleDescription from "@/components/shoplist/CollapsibleDescription
 export async function generateMetadata({ params }) {
   const { locale } = params;
 
+  const isArabic = locale === "ar";
+
   const baseUrl = process.env.NEXT_PUBLIC_DEFAULT_ORIGIN || "https://ae.ahmedalmaghribi.com";
 
   const canonicalUrl = `${baseUrl}/${locale}/product-category/gift-sets`;
@@ -26,10 +28,11 @@ export async function generateMetadata({ params }) {
   return {
     metadataBase: new URL(baseUrl),
 
-    title: "Gift Sets | Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
+    title: isArabic
+      ? "أطقم هدايا العطور العربية الفاخرة | أحمد المغربي" : "Luxury Arabic Perfume Gift Sets | Ahmed Al Maghribi",
 
-    description:
-      "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
+    description: isArabic
+      ? "احتفل بالمناسبات المميزة مع أطقم هدايا العطور العربية الفاخرة من أحمد المغربي في الإمارات. اختر عطورًا لمن تحب واطلبها أونلاين اليوم." : "Celebrate special occasions with luxury Arabic perfume gift sets from Ahmed Al Maghribi UAE. Choose perfumes for someone you love and order online today.",
 
     icons: {
       icon: "/assets/images/ahmed-favicon.png",

@@ -1,11 +1,12 @@
 "use client";
 
 import { allProducts } from "@/data/products";
-import React, { createContext, useContext, useReducer, useEffect, useState } from "react";
+import React, { createContext, useContext, useReducer, useEffect, useState, useRef } from "react";
 import { useMenu } from './MenuContext';
 import toast from "react-hot-toast";
 import { useTranslations } from "next-intl";
 import { openCart } from "@/utlis/openCart";
+import { authFetch } from "@/lib/apiClient";
 import Image from "next/image";
 import he from "he";
 import { removeSpecialCharactersAndAmp } from "@/utils/shop";
@@ -13,6 +14,67 @@ import { removeSpecialCharactersAndAmp } from "@/utils/shop";
 
 const dataContext = createContext();
 export const useContextElement = () => useContext(dataContext);
+
+const CART_TZ_OFFSET_HOURS = 4; // UAE (UTC+4)
+
+const getRegionalCartTimestamp = () => {
+  const nowUtc = new Date();
+  const regionalTime = new Date(nowUtc.getTime() + CART_TZ_OFFSET_HOURS * 60 * 60 * 1000);
+  return regionalTime.toISOString().slice(0, 19).replace("T", " ");
+};
+
+const getCartItemMatchKey = (item) =>
+  `${item?.product_id ?? ""}::${Boolean(item?.is_gift)}::${Boolean(item?.is_gift_card)}::${item?.campaign ?? ""}::${item?.type ?? ""}`;
+
+const buildCartQtySnapshot = (products = []) =>
+  (Array.isArray(products) ? products : []).map((item) => ({
+    uniqueKey: item?.unique_key ?? null,
+    matchKey: getCartItemMatchKey(item),
+    quantity: Number(item?.quantity || 0),
+    added_at: item?.added_at ?? null,
+  }));
+
+const stampCartProducts = (nextProducts = [], prevSnapshot = []) => {
+  if (!Array.isArray(nextProducts)) return [];
+  const snapshot = Array.isArray(prevSnapshot) ? prevSnapshot : [];
+  const usedIndices = new Set();
+  const nowTimestamp = getRegionalCartTimestamp();
+
+  return nextProducts.map((item) => {
+    if (!item || typeof item !== "object") return item;
+
+    let matchIdx = -1;
+    if (item.unique_key != null) {
+      matchIdx = snapshot.findIndex(
+        (entry, idx) => !usedIndices.has(idx) && entry.uniqueKey === item.unique_key
+      );
+    }
+    if (matchIdx === -1) {
+      const targetKey = getCartItemMatchKey(item);
+      matchIdx = snapshot.findIndex(
+        (entry, idx) => !usedIndices.has(idx) && entry.matchKey === targetKey
+      );
+    }
+
+    if (matchIdx === -1) {
+      return { ...item, added_at: nowTimestamp };
+    }
+
+    usedIndices.add(matchIdx);
+    const prevEntry = snapshot[matchIdx];
+    const nextQty = Number(item?.quantity || 0);
+
+    if (nextQty !== prevEntry.quantity) {
+      return { ...item, added_at: nowTimestamp };
+    }
+
+    const preservedAddedAt = item.added_at ?? prevEntry.added_at;
+    if (!preservedAddedAt || item.added_at === preservedAddedAt) {
+      return item;
+    }
+    return { ...item, added_at: preservedAddedAt };
+  });
+};
 
 const cartReducer = (state, action) => {
   switch (action.type) {
@@ -44,9 +106,11 @@ const cartReducer = (state, action) => {
             : p
         );
 
+        const stampedProducts = stampCartProducts(updatedProducts, state.qtySnapshot);
         return {
           ...state,
-          products: updatedProducts,
+          products: stampedProducts,
+          qtySnapshot: buildCartQtySnapshot(stampedProducts),
           isProcessing: false,
           toastMeta: action.meta?.toast || null,
         };
@@ -57,42 +121,66 @@ const cartReducer = (state, action) => {
         { ...action.payload, quantity: action.payload.quantity || 1 },
       ];
 
+      const stampedProducts = stampCartProducts(updatedProducts, state.qtySnapshot);
       return {
         ...state,
-        products: updatedProducts,
+        products: stampedProducts,
+        qtySnapshot: buildCartQtySnapshot(stampedProducts),
         isProcessing: false,
         toastMeta: action.meta?.toast || null,
       };
     }
-    case 'REMOVE_GIFT':
+    case 'REMOVE_GIFT': {
+      const filteredProducts = state.products.filter((p) => {
+        if (!p.is_gift) return true;
+        // If no specific parameters passed, remove all gifts
+        if (!action.payload?.productId && !action.payload?.campaign) return false;
+        // If parameters passed, remove matching gift
+        const matchId = action.payload.productId ? p.product_id === action.payload.productId : true;
+        const matchCampaign = action.payload.campaign ? p.campaign === action.payload.campaign : true;
+        return !(matchId && matchCampaign);
+      });
       return {
         ...state,
-        products: state.products.filter((p) => {
-          if (!p.is_gift) return true;
-          // If no specific parameters passed, remove all gifts
-          if (!action.payload?.productId && !action.payload?.campaign) return false;
-          // If parameters passed, remove matching gift
-          const matchId = action.payload.productId ? p.product_id === action.payload.productId : true;
-          const matchCampaign = action.payload.campaign ? p.campaign === action.payload.campaign : true;
-          return !(matchId && matchCampaign);
-        }),
+        products: filteredProducts,
+        qtySnapshot: buildCartQtySnapshot(filteredProducts),
         isProcessing: false,
       };
-    case 'REMOVE_PRODUCT':
+    }
+    case 'REMOVE_PRODUCT': {
+      const filteredProducts = state.products.filter((p) =>
+        p.unique_key
+          ? p.unique_key !== action.payload.uniqueKey
+          : (p.product_id !== action.payload.productId || Boolean(p.is_gift))
+      );
       return {
         ...state,
-        products: state.products.filter((p) =>
-          p.unique_key
-            ? p.unique_key !== action.payload.uniqueKey
-            : (p.product_id !== action.payload.productId || Boolean(p.is_gift))
-        ),
+        products: filteredProducts,
+        qtySnapshot: buildCartQtySnapshot(filteredProducts),
         isProcessing: false,
       };
+    }
+    case 'HYDRATE_PRODUCTS': {
+      const hydratedProducts = Array.isArray(action.payload) ? action.payload : [];
+      return {
+        ...state,
+        products: hydratedProducts,
+        qtySnapshot: buildCartQtySnapshot(hydratedProducts),
+        isProcessing: false,
+      };
+    }
     case 'SET_PRODUCTS':
-    case 'UPDATE_CART':
+    case 'UPDATE_CART': {
       // Ensure payload is an array
       const newProducts = Array.isArray(action.payload) ? action.payload : [];
-      return { ...state, products: newProducts, isProcessing: false };
+      const stampedProducts = stampCartProducts(newProducts, state.qtySnapshot);
+      return {
+        ...state,
+        products: stampedProducts,
+        qtySnapshot: buildCartQtySnapshot(stampedProducts),
+        isProcessing: false,
+      };
+    }
     case 'SET_PROCESSING':
       return { ...state, isProcessing: action.payload };
     default:
@@ -104,6 +192,7 @@ export default function Context({ children }) {
   const t = useTranslations();
   const [state, dispatch] = useReducer(cartReducer, {
     products: [], // Ensure initial state is an array
+    qtySnapshot: [],
     isProcessing: false,
   });
   const [wishList, setWishList] = useState([]);
@@ -126,14 +215,14 @@ export default function Context({ children }) {
       const items = JSON.parse(localStorage.getItem("cartList"));
       if (Array.isArray(items)) {
         // console.log('Loading cart from localStorage:', items);
-        dispatch({ type: 'SET_PRODUCTS', payload: items });
+        dispatch({ type: 'HYDRATE_PRODUCTS', payload: items });
       } else {
         // console.log('No valid cart in localStorage, setting empty array');
-        dispatch({ type: 'SET_PRODUCTS', payload: [] });
+        dispatch({ type: 'HYDRATE_PRODUCTS', payload: [] });
       }
     } catch (error) {
       // console.error('Error parsing cartList from localStorage:', error);
-      dispatch({ type: 'SET_PRODUCTS', payload: [] });
+      dispatch({ type: 'HYDRATE_PRODUCTS', payload: [] });
     }
   }, []);
 
@@ -141,6 +230,82 @@ export default function Context({ children }) {
     // console.log('Saving cartProducts to localStorage:', state.products);
     localStorage.setItem("cartList", JSON.stringify(state.products));
   }, [state.products]);
+
+  const latestProductsForAuthSyncRef = useRef(state.products);
+  useEffect(() => {
+    latestProductsForAuthSyncRef.current = state.products;
+  }, [state.products]);
+
+  // Re-sync live product discounts in cart when auth token changes (applies/removes customer-gated test discounts immediately on login/logout)
+  useEffect(() => {
+    const syncCartLiveDiscounts = async () => {
+      const currentItems = latestProductsForAuthSyncRef.current;
+      if (!Array.isArray(currentItems) || currentItems.length === 0) return;
+
+      const productIds = Array.from(
+        new Set(
+          currentItems
+            .filter((item) => item && !item.is_gift && !item.is_gift_card && item.product_id)
+            .map((item) => item.product_id)
+        )
+      );
+      if (productIds.length === 0) return;
+
+      try {
+        const res = await authFetch("api/products/live-status", {
+          method: "POST",
+          body: JSON.stringify({ product_ids: productIds }),
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const liveData = await res.json();
+        if (!Array.isArray(liveData)) return;
+
+        const liveMap = new Map(liveData.map((row) => [String(row.product_id), row]));
+        const snapshot = latestProductsForAuthSyncRef.current;
+        let changed = false;
+
+        const nextCart = snapshot.map((item) => {
+          if (!item || item.is_gift || item.is_gift_card) return item;
+          const live = liveMap.get(String(item.product_id));
+          if (!live) return item;
+
+          const nextDiscount = live.discount ?? null;
+          // If BOGO is currently suppressing discount on this line, update _original_discount instead
+          if (item.bogo_campaign && item.discount === null && "_original_discount" in item) {
+            if (JSON.stringify(item._original_discount ?? null) !== JSON.stringify(nextDiscount)) {
+              changed = true;
+              return { ...item, _original_discount: nextDiscount };
+            }
+            return item;
+          }
+
+          if (JSON.stringify(item.discount ?? null) !== JSON.stringify(nextDiscount)) {
+            changed = true;
+            return { ...item, discount: nextDiscount };
+          }
+          return item;
+        });
+
+        if (changed) {
+          dispatch({ type: "SET_PRODUCTS", payload: nextCart });
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    };
+
+    if (typeof window !== "undefined") {
+      window.addEventListener("auth-token-changed", syncCartLiveDiscounts);
+      window.addEventListener("user-logged-out", syncCartLiveDiscounts);
+    }
+    return () => {
+      if (typeof window !== "undefined") {
+        window.removeEventListener("auth-token-changed", syncCartLiveDiscounts);
+        window.removeEventListener("user-logged-out", syncCartLiveDiscounts);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
