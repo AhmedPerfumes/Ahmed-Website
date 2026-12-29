@@ -10,6 +10,8 @@ import { useContextElement } from "@/context/Context";
 import { useMenu } from "@/context/MenuContext";
 import { authFetch } from "@/lib/apiClient";
 import { formatPrice } from "@/utils/shop";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 import Skeleton from "@mui/material/Skeleton";
 
 // Import Swiper styles
@@ -42,6 +44,15 @@ const THEME_PALETTES = [
     { bg: "#F8F1F2", accent: "#ffb7c5", glow: "rgba(255, 183, 197, 0.15)", roman: "IV" },
     { bg: "#FCF9F2", accent: "#d4af37", glow: "rgba(212, 175, 55, 0.15)", roman: "V" },
     { bg: "rgba(242, 245, 248, 1)", accent: "#598ac5", glow: "rgba(89, 138, 197, 0.15)", roman: "VI" }
+];
+
+const WINTER_THEME_PALETTES = [
+    { bg: "#eef4fa", accent: "#2f6396", glow: "rgba(78, 130, 180, 0.16)", roman: "I" },
+    { bg: "#e7eff7", accent: "#43689c", glow: "rgba(67, 104, 156, 0.14)", roman: "II" },
+    { bg: "#f2f7fb", accent: "#356e9c", glow: "rgba(53, 110, 156, 0.14)", roman: "III" },
+    { bg: "#e9f0f7", accent: "#546b94", glow: "rgba(84, 107, 148, 0.15)", roman: "IV" },
+    { bg: "#edf4fa", accent: "#2d5e8a", glow: "rgba(45, 94, 138, 0.16)", roman: "V" },
+    { bg: "#e4edf6", accent: "#3a6c9e", glow: "rgba(58, 108, 158, 0.16)", roman: "VI" }
 ];
 
 const ProductPrice = ({ elm, currency }) => {
@@ -90,6 +101,8 @@ const MasterPerfumerGallery = () => {
     const cursorRef = useRef(null);
     const { addProductToCart, cartProducts, setCartProducts } = useContextElement();
     const { currency } = useMenu();
+    const isWinterTheme = useWinterTheme();
+    const activePalettes = isWinterTheme ? WINTER_THEME_PALETTES : THEME_PALETTES;
     const [activeIndex, setActiveIndex] = useState(0);
     const [slides, setSlides] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -117,10 +130,10 @@ const MasterPerfumerGallery = () => {
                                 productImg: item.productImg || (item.image ? (item.image.startsWith("http") ? item.image : `${apiBase}storage/${item.image}`) : "/assets/images/AhmedLogo.png"),
                                 link: item.link || "/shop",
                                 theme: {
-                                    bg: item.theme?.bg || THEME_PALETTES[idx % THEME_PALETTES.length].bg,
-                                    accent: item.theme?.accent || THEME_PALETTES[idx % THEME_PALETTES.length].accent,
-                                    glow: item.theme?.glow || THEME_PALETTES[idx % THEME_PALETTES.length].glow,
-                                    roman: item.theme?.roman || THEME_PALETTES[idx % THEME_PALETTES.length].roman
+                                    bg: isWinterTheme ? activePalettes[idx % activePalettes.length].bg : (item.theme?.bg || activePalettes[idx % activePalettes.length].bg),
+                                    accent: isWinterTheme ? activePalettes[idx % activePalettes.length].accent : (item.theme?.accent || activePalettes[idx % activePalettes.length].accent),
+                                    glow: isWinterTheme ? activePalettes[idx % activePalettes.length].glow : (item.theme?.glow || activePalettes[idx % activePalettes.length].glow),
+                                    roman: item.theme?.roman || activePalettes[idx % activePalettes.length].roman
                                 },
                                 product: item.product || item
                             }));
@@ -180,7 +193,7 @@ const MasterPerfumerGallery = () => {
 
                                 const primaryImg = resolveImg(imgs[0] || p.image);
                                 const secondaryImg = resolveImg(imgs[1] || imgs[0] || p.image);
-                                const theme = THEME_PALETTES[idx % THEME_PALETTES.length];
+                                const theme = activePalettes[idx % activePalettes.length];
                                 const categoryClean = clean(p.category_name || "perfumes");
                                 const subcategoryClean = isSubcat(p.category_name, p.subcategory);
                                 const productClean = clean(p.product_name);
@@ -219,7 +232,7 @@ const MasterPerfumerGallery = () => {
 
         fetchSlides();
         return () => { isMounted = false; };
-    }, [locale, t]);
+    }, [locale, t, isWinterTheme]);
 
     const getProductQuantity = (id) => {
         if (!id) return 0;
@@ -324,7 +337,7 @@ const MasterPerfumerGallery = () => {
 
         if (containerRef.current && slides[index]) {
             gsap.to(containerRef.current, {
-                backgroundColor: slides[index]?.theme?.bg || "#FDFBF7",
+                backgroundColor: slides[index]?.theme?.bg || (isWinterTheme ? "#eef4fa" : "#FDFBF7"),
                 duration: 1.0,
                 ease: "sine.inOut"
             });
@@ -387,7 +400,7 @@ const MasterPerfumerGallery = () => {
         return null;
     }
 
-    const currentThemeBg = slides[activeIndex]?.theme?.bg || "#FDFBF7";
+    const currentThemeBg = slides[activeIndex]?.theme?.bg || (isWinterTheme ? "#eef4fa" : "#FDFBF7");
 
     // CTA (add to cart / quantity selector) for a given slide — used inside each slide on desktop
     // and in the global block on mobile, so the button always sits right under its own text.
@@ -1613,6 +1626,13 @@ const MasterPerfumerGallery = () => {
                         </svg>
                     </button>
                 </div>
+
+                {isWinterTheme && (
+                    <WinterMountainHorizon
+                        className="winter-gallery-mountains"
+                        variant="light"
+                    />
+                )}
             </section>
         </div>
     );

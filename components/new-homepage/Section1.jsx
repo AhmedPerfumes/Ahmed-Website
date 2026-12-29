@@ -5,10 +5,13 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { PiLeafLight, PiFireLight, PiMosqueLight, PiDiamondLight } from "react-icons/pi";
 import { motion } from "framer-motion";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 const DakhoonSection = () => {
     const locale = useLocale();
     const t = useTranslations();
+    const isWinterTheme = useWinterTheme();
 
     return (
         <section className="dk-section">
@@ -72,6 +75,13 @@ const DakhoonSection = () => {
                 </div>
 
                 {/* ── Main Content ── */}
+                {isWinterTheme && (
+                    <WinterMountainHorizon
+                        className="winter-dk-mountains"
+                        variant="dark"
+                        withStars
+                    />
+                )}
                 <div className="dk-content">
                     <motion.div
                         className="dk-text-block"

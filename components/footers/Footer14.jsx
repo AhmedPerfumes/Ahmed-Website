@@ -16,12 +16,15 @@ import { useMenu } from "../../context/MenuContext";
 
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, usePathname } from "../../i18n/routing";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 export default function Footer14() {
   const locale = useLocale();
   const t = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
+  const isWinterTheme = useWinterTheme();
 
   const handleLangChange = (e) => {
     const newLocale = e.target.value;
@@ -63,7 +66,14 @@ export default function Footer14() {
   }
 
   return (
-    <footer className="footer footer_type_1 dark">
+    <footer className={`footer footer_type_1 dark${isWinterTheme ? " footer--winter-theme" : ""}`}>
+      {isWinterTheme && (
+        <WinterMountainHorizon
+          className="winter-footer-mountains"
+          variant="dark"
+          withStars
+        />
+      )}
       <div className="footer-top container py-0">
         <div className="service-promotion horizontal container">
           <div className="row">

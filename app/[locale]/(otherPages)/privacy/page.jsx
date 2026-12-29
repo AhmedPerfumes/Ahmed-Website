@@ -1,16 +1,22 @@
+import { buildStaticPageMetadata } from "@/utlis/seoHelper";
 import Footer14 from '@/components/footers/Footer14'
 import MobileFooter2 from '@/components/footers/MobileFooter2'
 import Header14 from '@/components/headers/Header14'
 import Privacy from '@/components/otherPages/Privacy'
 import React from 'react';
 
-export const metadata = {
-  title: "Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
-  description: "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
-  icons: {
-      icon: "/assets/images/ahmed-favicon.png",
-  },
-};
+export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
+  const locale = resolvedParams?.locale || "en";
+
+  return buildStaticPageMetadata({
+    pageKey: "privacy",
+    locale,
+    path: "/privacy",
+    defaultTitle: "Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
+    defaultDesc: "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
+  });
+}
 
 export default function PrivacyPolicy() {
   return (

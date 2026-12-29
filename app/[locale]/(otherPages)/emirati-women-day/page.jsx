@@ -1,7 +1,8 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import React from "react";
 import EWDStepExperience from "@/components/emiratiwomenday/EWDStepExperience";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
   return {
@@ -20,6 +21,11 @@ export async function generateMetadata({ params }) {
     icons: { icon: "/assets/images/ahmed-favicon.png" },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "emirati-women-day", path: "/emirati-women-day" },
+  getLegacyMetadata
+);
 
 const EmiratiWomenDayPage = () => {
   return (

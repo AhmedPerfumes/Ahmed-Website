@@ -5,10 +5,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion } from "framer-motion";
 import Image from "next/image";
 import { PiGiftLight, PiSparkleLight, PiHeartLight } from "react-icons/pi";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterFrostCornerOrnament } from "@/components/new-homepage/WinterDecor";
 
 const GiftSetBanner = () => {
     const locale = useLocale();
     const t = useTranslations();
+    const isWinterTheme = useWinterTheme();
+    const featIconColor = isWinterTheme ? "#a5cef2" : "#8a5f17";
 
     return (
         <section className="gsb-section">
@@ -505,6 +509,19 @@ const GiftSetBanner = () => {
                     </div>
                 ))}
 
+                {isWinterTheme && (
+                    <>
+                        <WinterFrostCornerOrnament
+                            className="winter-gsb-ornament winter-gsb-ornament--tl"
+                            color="#cfe6fa"
+                        />
+                        <WinterFrostCornerOrnament
+                            className="winter-gsb-ornament winter-gsb-ornament--tr"
+                            color="#cfe6fa"
+                        />
+                    </>
+                )}
+
                 {/* Center Content */}
                 <div className="gsb-center">
                     <motion.div
@@ -588,7 +605,7 @@ const GiftSetBanner = () => {
                     >
                         <div className="gsb-feat">
                             <div className="gsb-feat__icon">
-                                <PiGiftLight size={20} color="#8a5f17" />
+                                <PiGiftLight size={20} color={featIconColor} />
                             </div>
                             <div className="gsb-feat__label">
                                 {t("Premium")}<br />{t("Packaging")}
@@ -599,7 +616,7 @@ const GiftSetBanner = () => {
 
                         <div className="gsb-feat">
                             <div className="gsb-feat__icon">
-                                <PiSparkleLight size={20} color="#8a5f17" />
+                                <PiSparkleLight size={20} color={featIconColor} />
                             </div>
                             <div className="gsb-feat__label">
                                 {t("Luxury")}<br />{t("Selection")}
@@ -610,7 +627,7 @@ const GiftSetBanner = () => {
 
                         <div className="gsb-feat">
                             <div className="gsb-feat__icon">
-                                <PiHeartLight size={20} color="#8a5f17" />
+                                <PiHeartLight size={20} color={featIconColor} />
                             </div>
                             <div className="gsb-feat__label">
                                 {t("Made with")}<br />{t("Love")}

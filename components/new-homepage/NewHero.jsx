@@ -17,6 +17,8 @@ import Box from "@mui/material/Box";
 
 import { useMenu } from "@/context/MenuContext";
 import { useLocale, useTranslations } from "next-intl";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 const HeroSkeleton = () => {
     
@@ -131,6 +133,7 @@ const NewHero = () => {
     const t = useTranslations();
 
     const swiperRef = useRef(null);
+    const isWinterTheme = useWinterTheme();
 
     const {
         homeSliders,
@@ -496,6 +499,14 @@ const NewHero = () => {
                     0{total}
                 </span>
             </div>
+
+            {isWinterTheme && (
+                <WinterMountainHorizon
+                    className="winter-hero-mountains"
+                    variant="dark"
+                    withStars
+                />
+            )}
 
             <style jsx global>{`
                 .hero-tnc-link {

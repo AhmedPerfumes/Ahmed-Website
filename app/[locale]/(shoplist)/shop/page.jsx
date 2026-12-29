@@ -1,10 +1,11 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import Footer14 from "@/components/footers/Footer14";
 import Header14 from "@/components/headers/Header14";
 import Shop1 from "@/components/shoplist/Shop1";
 import React from "react";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
 
@@ -32,6 +33,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "shop", path: "/shop" },
+  getLegacyMetadata
+);
 
 
 const ShopPage = async ({ searchParams }) => {

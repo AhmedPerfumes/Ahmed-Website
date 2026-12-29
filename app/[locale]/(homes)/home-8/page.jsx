@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import BotPenguinWidget from '@/components/common/BotPenguinWidget';
 import dynamic from 'next/dynamic';
 
@@ -11,6 +10,7 @@ import NewsLetter from '@/components/modals/NewsLetter';
 import React from 'react';
 import PopUp from '@/components/common/Popup';
 import NewHomePage from '@/components/new-homepage/NewHomePage';
+import WinterThemeShell from '@/components/new-homepage/WinterThemeShell';
 
 export const metadata = {
   title: 'Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes',
@@ -22,32 +22,7 @@ export const metadata = {
 
 export default function HomePage8() {
   return (
-    <div style={{ position: 'relative', minHeight: '100vh' }}>
-      {/* 
-        This fixed <div> sits behind everything and stretches to fill the viewport.
-        Next/Image with `priority` will:
-         - preload your LCP image,
-         - add fetchpriority="high" under the hood,
-         - load it eagerly.
-      */}
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: -1,
-          pointerEvents: 'none',
-        }}
-      >
-        <Image
-          src="/assets/background-ivory.webp"
-          alt=""               // decorative
-          fill
-          sizes="100vw"
-          style={{ objectFit: 'cover' }}
-          loading="lazy"            // lazy to prevent competing with LCP
-        />
-      </div>
-
+    <WinterThemeShell>
       {/* Your actual page content */}
       
       <BotPenguinWidget />
@@ -66,11 +41,11 @@ export default function HomePage8() {
         <Footer14 />
       </section>
 
-      <section className="d-sm-block d-md-none bg-dark pt-5">
+      <section className="d-sm-block d-md-none bg-dark pt-5 winter-mobile-footer-wrap">
         <div className="MobileFooter">
           <MobileFooter2 />
         </div>
       </section>
-    </div>
+    </WinterThemeShell>
   );
 }

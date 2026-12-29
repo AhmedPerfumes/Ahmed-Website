@@ -1,3 +1,4 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import Header14 from "@/components/headers/Header14";
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
@@ -5,7 +6,7 @@ import BeautyworldLanding from "@/components/otherPages/beautyworld/BeautyworldL
 
 const baseUrl = process.env.NEXT_PUBLIC_DEFAULT_ORIGIN || "https://ae.ahmedalmaghribi.com";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const canonicalUrl = `${baseUrl}/${locale}/beautyworld-dubai-2026`;
 
@@ -44,6 +45,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "beautyworld-dubai-2026", path: "/beautyworld-dubai-2026" },
+  getLegacyMetadata
+);
 
 export default function BeautyworldPage() {
   return (

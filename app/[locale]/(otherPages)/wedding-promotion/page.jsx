@@ -1,3 +1,4 @@
+import { buildStaticPageMetadata } from "@/utlis/seoHelper";
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
 
@@ -6,13 +7,18 @@ import Header14 from "@/components/headers/Header14";
 import WeddingPromotion from "@/components/otherPages/WeddingPromotion";
 import React from "react";
 
-export const metadata = {
-  title: "Ahmed Al Maghribi Wedding Promotion - Ahmed Al Maghribi Perfumes",
-  description: "Elevate your wedding experience with our enchanting perfume setup",
-  icons: {
-      icon: "/assets/images/ahmed-favicon.png",
-  },
-};
+export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
+  const locale = resolvedParams?.locale || "en";
+
+  return buildStaticPageMetadata({
+    pageKey: "wedding-promotion",
+    locale,
+    path: "/wedding-promotion",
+    defaultTitle: "Ahmed Al Maghribi Wedding Promotion - Ahmed Al Maghribi Perfumes",
+    defaultDesc: "Elevate your wedding experience with our enchanting perfume setup",
+  });
+}
 
 export default function WeddingPage() {
   return (

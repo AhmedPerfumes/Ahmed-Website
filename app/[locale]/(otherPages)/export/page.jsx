@@ -1,3 +1,4 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
@@ -10,7 +11,7 @@ import LocationMap from "@/components/otherPages/Contact/LocationMap";
 import React from "react";
 // import Loader from "@/components/loader/Loader";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
 
@@ -38,6 +39,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "export", path: "/export" },
+  getLegacyMetadata
+);
 
 const ExportPage = () => {
   return (

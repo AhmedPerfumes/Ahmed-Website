@@ -1,10 +1,11 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import Footer14 from '@/components/footers/Footer14';
 import MobileFooter2 from '@/components/footers/MobileFooter2';
 import Header14 from "@/components/headers/Header14";
 import StoreLocator from "@/components/otherPages/storelocator/StoreLocator";
 import React from "react";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const resolvedParams = await params;
   const locale = resolvedParams?.locale || "en";
   const isArabic = locale === "ar";
@@ -33,6 +34,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "store-locator", path: "/store-locator" },
+  getLegacyMetadata
+);
 
 async function getStores() {
   const token = process.env.STORE_LOCATOR;

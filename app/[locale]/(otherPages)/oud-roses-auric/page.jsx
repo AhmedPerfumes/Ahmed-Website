@@ -1,3 +1,4 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import React from "react";
 import Script from "next/script";
 import Header14 from "@/components/headers/Header14";
@@ -149,7 +150,7 @@ const AURIC_CONFIG_AR = {
     "اكتشف قصة أوريك، من التوقيع اللي سبقه لتعبيره الجديد.",
 };
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params || {};
   const isArabic = locale === "ar";
 
@@ -213,6 +214,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "oud-roses-auric", path: "/oud-roses-auric" },
+  getLegacyMetadata
+);
 
 export default function AuricPage({ params }) {
   const { locale } = params || {};

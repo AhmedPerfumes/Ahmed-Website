@@ -1,0 +1,1743 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   AHMED AL MAGHRIBI — WINTER EDITION HOMEPAGE THEME
+   Arctic Midnight (#081320) • Glacial Porcelain (#eef4fa) • Frost Sapphire (#4e82b4)
+   Scoped to Homepage via .winter-homepage / .winter-homepage-root
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  --winter-midnight: #081320;
+  --winter-midnight-deep: #050c15;
+  --winter-midnight-card: #0e1e33;
+  --winter-frost-bg: #edf3f9;
+  --winter-frost-light: #f6f9fd;
+  --winter-frost-surface: #e4edf6;
+  --winter-ink: #0f2236;
+  --winter-ink-muted: #455e78;
+  --winter-ice-accent: #9ec8ed;
+  --winter-sapphire: #356796;
+  --winter-sapphire-deep: #244b72;
+  --winter-frost-border: rgba(132, 174, 214, 0.42);
+  --winter-ice-border: rgba(176, 212, 244, 0.32);
+}
+
+/* ── Browser Surfaces (Selection, Scrollbar, ScrollTop) ─────────────────── */
+html.winter-homepage ::selection,
+.winter-homepage-root ::selection {
+  background: #1a3f66;
+  color: #f4f9ff;
+}
+
+html.winter-homepage::-webkit-scrollbar {
+  width: 9px;
+}
+
+html.winter-homepage::-webkit-scrollbar-track {
+  background: #e6eff8;
+}
+
+html.winter-homepage::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #6b96bf 0%, #3a648f 100%);
+  border-radius: 999px;
+  border: 2px solid #e6eff8;
+}
+
+html.winter-homepage #scrollTop {
+  background-color: #0e2238 !important;
+  color: #eef6ff !important;
+  border: 1px solid rgba(158, 200, 237, 0.45);
+  box-shadow: 0 8px 24px rgba(8, 19, 32, 0.28);
+}
+
+/* ── Fixed Glacial Page Backdrop ────────────────────────────────────────── */
+.winter-homepage-backdrop {
+  background: radial-gradient(ellipse 95% 65% at 50% 0%,
+      #fafdff 0%,
+      #edf4fb 48%,
+      #dce8f4 100%);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   1. DESKTOP HEADER & STICKY NAV (.header--winter-theme)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.header--winter-theme {
+  background-color: #f5f9fd !important;
+}
+
+.header--winter-theme .winter-header-canvas {
+  position: relative;
+  background: radial-gradient(ellipse 55% 88% at 50% 58%,
+      #ffffff 0%,
+      #f3f8fd 52%,
+      #e5eff9 100%);
+  overflow: visible;
+}
+
+/* Subtle top frost rim sheen */
+.header--winter-theme .winter-header-canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 12% 70%, rgba(130, 178, 224, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 88% 35%, rgba(130, 178, 224, 0.14) 0%, transparent 45%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.header--winter-theme .winter-top-bar {
+  position: relative;
+  height: 38px;
+  background: linear-gradient(90deg, #07121f 0%, #0f243b 50%, #07121f 100%);
+  border-bottom: 1px solid rgba(158, 200, 237, 0.35);
+  z-index: 3;
+}
+
+.header--winter-theme .winter-marquee-container {
+  position: relative;
+  z-index: 4;
+  overflow: hidden;
+  white-space: nowrap;
+  width: 100%;
+  height: 100%;
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0%, #000 4%, #000 96%, transparent 100%);
+}
+
+.header--winter-theme .winter-marquee-link {
+  font-size: 12px;
+  font-weight: 500;
+  color: #eef6ff !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color 0.25s ease;
+}
+
+.header--winter-theme .winter-marquee-link:hover {
+  color: #9ec8ed !important;
+}
+
+.header--winter-theme .winter-top-bar__sep {
+  color: rgba(158, 200, 237, 0.72);
+  font-size: 11px;
+  margin: 0 4px;
+}
+
+.header--winter-theme .header-middle {
+  position: relative;
+  background: transparent !important;
+  border-bottom: 1px solid rgba(126, 168, 207, 0.28) !important;
+  z-index: 3;
+}
+
+.header--winter-theme .header-middle .logo img {
+  filter: drop-shadow(0 2px 10px rgba(32, 72, 112, 0.14));
+}
+
+.header--winter-theme .heeader-top__right .form-select,
+.header--winter-theme .heeader-top__right select[name="store-language"],
+.header--winter-theme .heeader-top__right select[name="store-currency"] {
+  color: #0f2236 !important;
+  font-weight: 600 !important;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
+.header--winter-theme .winter-select-divider {
+  display: inline-block;
+  width: 1px;
+  height: 14px;
+  background-color: rgba(53, 103, 150, 0.35);
+  flex-shrink: 0;
+}
+
+.header--winter-theme .search-minimal .form-control {
+  height: 38px !important;
+  border: 1px solid rgba(110, 156, 200, 0.52) !important;
+  border-radius: 999px !important;
+  padding: 0 40px 0 18px !important;
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(236, 244, 252, 0.88) 100%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  color: #0f2236 !important;
+  font-size: 12px !important;
+  box-shadow:
+    0 4px 14px rgba(15, 34, 54, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+[dir="rtl"] .header--winter-theme .search-minimal .form-control {
+  padding: 0 18px 0 40px !important;
+}
+
+.header--winter-theme .search-minimal .form-control::placeholder {
+  color: #4b6784 !important;
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.14em !important;
+}
+
+.header--winter-theme .search-minimal .search-icon,
+.header--winter-theme .search-minimal .search-icon svg {
+  color: #356796 !important;
+}
+
+.header--winter-theme .header-middle .header-tools__item {
+  width: 38px;
+  height: 38px;
+  padding: 0 !important;
+  border-radius: 50%;
+  background: linear-gradient(135deg,
+      rgba(255, 255, 255, 0.94) 0%,
+      rgba(236, 244, 252, 0.88) 100%);
+  border: 1px solid rgba(110, 156, 200, 0.52);
+  box-shadow:
+    0 4px 12px rgba(15, 34, 54, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  color: #0f2236;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, color 0.25s ease;
+}
+
+.header--winter-theme .header-middle .header-tools__item:hover {
+  transform: translateY(-1.5px);
+  border-color: #356796;
+  color: #24527d;
+  box-shadow: 0 6px 18px rgba(45, 95, 143, 0.18);
+}
+
+.header--winter-theme .header-tools__cart .cart-amount,
+.header-bottom-wrapper--winter-theme .sticky-actions .header-tools__cart .cart-amount {
+  background: linear-gradient(135deg, #2b5c8a 0%, #163759 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #f7fbff;
+  box-shadow: 0 2px 8px rgba(22, 55, 89, 0.35);
+}
+
+.header-bottom-wrapper--winter-theme,
+.header-bottom--winter-theme {
+  background-color: #f6faff !important;
+  border-top: 1px solid rgba(126, 168, 207, 0.25);
+  border-bottom: 2px solid #79a4cc !important;
+}
+
+.header-bottom-wrapper--winter-theme.is-stuck {
+  background-color: rgba(246, 250, 255, 0.95) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px rgba(15, 34, 54, 0.10);
+}
+
+.header-bottom-wrapper--winter-theme .header-bottom {
+  background: transparent !important;
+}
+
+.header-bottom-wrapper--winter-theme .navigation__list>li+li>a::before,
+.header-bottom-wrapper--winter-theme .navigation__list>li+li>.navigation__link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 13px;
+  background-color: rgba(110, 156, 200, 0.45);
+  pointer-events: none;
+}
+
+[dir="rtl"] .header-bottom-wrapper--winter-theme .navigation__list>li+li>a::before,
+[dir="rtl"] .header-bottom-wrapper--winter-theme .navigation__list>li+li>.navigation__link::before {
+  left: auto;
+  right: 0;
+}
+
+.header-bottom-wrapper--winter-theme .navigation__list>li>a,
+.header-bottom-wrapper--winter-theme .navigation__list>li>.navigation__link {
+  color: #10253b;
+  font-weight: 600;
+  padding: 11px 15px;
+}
+
+.header-bottom-wrapper--winter-theme .navigation__list>li>a:hover,
+.header-bottom-wrapper--winter-theme .navigation__list>li.active>a,
+.header-bottom-wrapper--winter-theme .navigation__list>li>.navigation__link.menu-active {
+  color: #2f689c;
+}
+
+/* Mega-Menu Winter Edition */
+.header-bottom-wrapper--winter-theme .mega-menu,
+.mega-menu--winter-theme {
+  background: radial-gradient(ellipse 70% 90% at 50% 35%,
+      #ffffff 0%,
+      #f3f8fd 56%,
+      #e5eff9 100%) !important;
+  border-top: 1px solid rgba(110, 156, 200, 0.32) !important;
+  border-bottom: 2px solid #79a4cc !important;
+  box-shadow: 0 22px 48px rgba(10, 26, 44, 0.16);
+}
+
+.mega-menu--winter-theme .sub-menu__title {
+  color: #2b5c8a !important;
+  border-bottom-color: rgba(110, 156, 200, 0.42) !important;
+}
+
+.mega-menu--winter-theme .menu-link:hover,
+.mega-menu--winter-theme .menu-link.menu-active {
+  color: #2b5c8a !important;
+}
+
+/* ── Mobile Header & Mobile Footer1 (when on Homepage) ──────────────────── */
+.winter-mobile-top-bar {
+  height: 34px;
+  background: linear-gradient(90deg, #07121f 0%, #0f243b 50%, #07121f 100%);
+  border-bottom: 1px solid rgba(158, 200, 237, 0.35);
+  padding: 0 12px;
+  color: #eef6ff;
+}
+
+.header-mobile--winter-theme {
+  background: radial-gradient(circle at 50% 50%,
+      #ffffff 0%,
+      #f3f8fd 58%,
+      #e5eff9 100%) !important;
+  border-bottom: 2px solid #79a4cc !important;
+}
+
+.header-mobile--winter-theme .winter-mobile-icon-btn,
+.header-mobile--winter-theme .mobile-nav-activator {
+  color: #0f2236;
+}
+
+.header-mobile--winter-theme .header-tools__cart .cart-amount {
+  background: linear-gradient(135deg, #2b5c8a 0%, #163759 100%) !important;
+  color: #ffffff !important;
+  border: 1.5px solid #f7fbff;
+}
+
+.header-mobile--winter-theme .header-mobile__navigation {
+  background: linear-gradient(180deg, #ffffff 0%, #f2f7fc 55%, #e5eff9 100%) !important;
+  border-bottom: 2px solid #79a4cc;
+}
+
+.header-mobile--winter-theme .header-mobile__navigation .navigation__item {
+  border-bottom: 1px solid rgba(110, 156, 200, 0.25) !important;
+}
+
+.header-mobile--winter-theme .header-mobile__navigation .navigation__link {
+  color: #0f2236;
+}
+
+.header-mobile--winter-theme .header-mobile__navigation .toggle-button {
+  border: 1px solid rgba(110, 156, 200, 0.45) !important;
+  background: rgba(255, 255, 255, 0.9) !important;
+  color: #2b5c8a !important;
+}
+
+.footer-mobile--winter-theme {
+  background: rgba(244, 249, 255, 0.95) !important;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid rgba(110, 156, 200, 0.45) !important;
+  box-shadow: 0 -6px 24px rgba(10, 26, 44, 0.10);
+}
+
+.footer-mobile--winter-theme .footer-mobile__link {
+  color: #0f2236 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   2. HERO SECTION (.winter-homepage-root .new-hero-wrapper)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .new-hero-wrapper {
+  background: linear-gradient(180deg, #07121f 0%, #0d2036 100%) !important;
+}
+
+.winter-homepage-root .new-hero-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 75% 75% at 50% 50%, transparent 45%, rgba(7, 19, 34, 0.48) 100%),
+    linear-gradient(to bottom, rgba(158, 200, 237, 0.10) 0%, transparent 14%, transparent 86%, rgba(8, 20, 36, 0.55) 100%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.winter-homepage-root .unique-btn-modern {
+  border: 1px solid rgba(196, 224, 250, 0.55) !important;
+  background: rgba(12, 31, 53, 0.38) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 28px rgba(5, 14, 26, 0.35), inset 0 1px 0 rgba(235, 246, 255, 0.25);
+}
+
+.winter-homepage-root .unique-btn-modern:hover {
+  border-color: #bfe0fc !important;
+  background: rgba(45, 92, 138, 0.52) !important;
+  box-shadow: 0 12px 32px rgba(28, 69, 110, 0.45);
+}
+
+.winter-homepage-root .hero-thumb-item.active .thumb-img-wrap {
+  border-color: #b7daf8 !important;
+  box-shadow: 0 0 18px rgba(158, 200, 237, 0.55) !important;
+}
+
+.winter-homepage-root .thumb-progress-bar {
+  background: linear-gradient(90deg, #b7daf8, #ffffff) !important;
+}
+
+.winter-homepage-root .hero-slide-counter .counter-current {
+  color: #eef6ff !important;
+  text-shadow: 0 2px 14px rgba(110, 170, 224, 0.4);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   3. TAB SLIDER & WINTER PRODUCT CARDS
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-tab-section {
+  background: linear-gradient(180deg, #eaf2fa 0%, #f5f9fd 52%, #e6eff8 100%) !important;
+}
+
+.winter-tab-section .winter-tab-glow {
+  background: radial-gradient(ellipse at center, rgba(110, 165, 218, 0.22) 0%, transparent 70%) !important;
+}
+
+.winter-tab-section .winter-tab-subtagline {
+  color: #356796 !important;
+}
+
+.winter-tab-section .winter-tab-subtagline-line {
+  background: linear-gradient(90deg, transparent, #5f94c4) !important;
+}
+
+.winter-tab-section .winter-tab-subtagline-line:last-child {
+  background: linear-gradient(270deg, transparent, #5f94c4) !important;
+}
+
+.winter-tab-section .winter-tab-title {
+  background: linear-gradient(135deg, #0b1c2e 0%, #2b5885 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.winter-tab-section .winter-tab-divider-left {
+  background: linear-gradient(90deg, transparent, rgba(78, 130, 180, 0.65)) !important;
+}
+
+.winter-tab-section .winter-tab-divider-right {
+  background: linear-gradient(270deg, transparent, rgba(78, 130, 180, 0.65)) !important;
+}
+
+.winter-tab-section .winter-tab-diamond {
+  border-color: #4e82b4 !important;
+}
+
+.winter-tab-section .winter-tab-diamond::after {
+  background: #4e82b4 !important;
+}
+
+.winter-tab-section .winter-tab-separator {
+  background: linear-gradient(90deg, transparent, rgba(15, 34, 54, 0.14), transparent) !important;
+}
+
+.winter-tab-section .winter-category-label {
+  color: #356796 !important;
+}
+
+.winter-tab-section .winter-category-line {
+  display: block !important;
+  width: 44px;
+  height: 1px;
+  background: linear-gradient(to right, transparent, rgba(78, 130, 180, 0.72));
+}
+
+.winter-tab-section .winter-category-line:last-child {
+  background: linear-gradient(to left, transparent, rgba(78, 130, 180, 0.72));
+}
+
+.winter-tab-section .winter-product-name {
+  background: linear-gradient(135deg, #0b1c2e 0%, #2e567e 100%) !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.winter-tab-section .winter-product-price {
+  color: #0f2236 !important;
+}
+
+.winter-tab-section .winter-collection-btn {
+  border: 1px solid rgba(25, 58, 92, 0.35) !important;
+  color: #0f2236 !important;
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.winter-tab-section .winter-collection-btn:hover {
+  background: #0f2236 !important;
+  color: #ffffff !important;
+  border-color: #0f2236 !important;
+}
+
+/* Frosted Ice Product Card inside TabSlider */
+.winter-tab-slider .product-card--winter-theme {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding-bottom: 48px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse 88% 68% at 50% 36%,
+      #ffffff 0%,
+      #f6fafe 54%,
+      #e6f0f9 100%) !important;
+  border: 1px solid rgba(128, 172, 212, 0.45);
+  box-shadow:
+    0 6px 22px rgba(15, 38, 64, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  position: relative;
+  overflow: visible;
+  transition: border-color 0.28s ease, box-shadow 0.28s ease;
+}
+
+.winter-tab-slider .swiper-slide-active .product-card--winter-theme {
+  border-color: rgba(78, 130, 180, 0.72);
+  box-shadow:
+    0 14px 32px rgba(15, 38, 64, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__img-wrapper {
+  mix-blend-mode: normal !important;
+  background: transparent;
+  overflow: visible;
+  aspect-ratio: 4 / 4.35;
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__img-link {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__img {
+  height: 100%;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  padding: 24px 14px 6px;
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__winter-frost-corner {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.7;
+}
+
+[dir="rtl"] .winter-tab-slider .product-card--winter-theme .pc__winter-frost-corner {
+  right: auto;
+  left: 12px;
+}
+
+.winter-tab-slider .product-card-wrapper .product-card__actions {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -36px;
+  z-index: 10;
+  background: rgba(255, 255, 255, 0.88) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(78, 130, 180, 0.55);
+  border-radius: 8px;
+  overflow: hidden;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transform: translateY(0) !important;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.winter-tab-slider .product-card-wrapper .product-card__actions:hover,
+.winter-tab-slider .product-card-wrapper .product-card__actions:active {
+  background: rgba(214, 232, 248, 0.92) !important;
+  border-color: #356796;
+}
+
+.winter-tab-slider .product-card-wrapper .product-card__actions .js-add-cart {
+  color: #0f2236 !important;
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  text-transform: uppercase;
+  height: 36px !important;
+  padding: 0 12px;
+}
+
+.winter-tab-slider .product-card-wrapper .product-card__actions .btn-out-of-stock {
+  color: #607891 !important;
+  font-size: 0.6875rem !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.08em !important;
+  height: 36px !important;
+}
+
+.winter-tab-slider .product-card-wrapper .pc__qty-selector--desktop {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px !important;
+  padding: 0 !important;
+}
+
+.winter-tab-slider .product-card-wrapper .pc__qty-selector--desktop .qty-btn {
+  flex: 0 0 36px;
+  background: rgba(78, 130, 180, 0.18);
+  border: none;
+  color: #0f2236;
+  font-size: 1rem;
+  font-weight: 600;
+  padding: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.winter-tab-slider .product-card-wrapper .pc__qty-selector--desktop .qty-value {
+  flex: 1;
+  color: #0f2236;
+  font-weight: 600;
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 767px) {
+  .winter-tab-slider .product-card-wrapper .product-card__actions {
+    display: flex !important;
+    left: 12px;
+    right: 12px;
+    bottom: -36px !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1536px) {
+  .winter-tab-slider .pc__img-wrapper {
+    max-height: 270px;
+  }
+
+  .winter-tab-slider .pc__img {
+    max-height: none !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1366px) {
+  .winter-tab-slider .pc__img-wrapper {
+    max-height: 245px;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1200px) {
+  .winter-tab-slider .pc__img-wrapper {
+    max-height: 225px;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1050px) {
+  .winter-tab-slider .pc__img-wrapper {
+    max-height: 205px;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   4. SECTION 2 (SIGNATURE SELECTIONS — ARCTIC MIDNIGHT)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .bs-section {
+  background: #081320 !important;
+}
+
+.winter-homepage-root .bs-bg::after {
+  background:
+    radial-gradient(ellipse 62% 72% at 50% 42%, rgba(8, 22, 38, 0.65) 0%, rgba(10, 26, 46, 0.34) 60%, rgba(8, 19, 32, 0.22) 100%),
+    linear-gradient(to bottom, rgba(8, 19, 32, 0.35) 0%, transparent 25%, transparent 70%, rgba(8, 19, 32, 0.68) 100%) !important;
+}
+
+.winter-homepage-root .bs-border-frame {
+  border-color: rgba(158, 200, 237, 0.32) !important;
+}
+
+.winter-homepage-root .bs-border-frame::before,
+.winter-homepage-root .bs-border-frame::after {
+  background: rgba(158, 200, 237, 0.32) !important;
+}
+
+.winter-homepage-root .bs-inner-frame {
+  border-color: rgba(158, 200, 237, 0.18) !important;
+}
+
+.winter-homepage-root .bs-inner-frame::before,
+.winter-homepage-root .bs-inner-frame::after {
+  background: rgba(158, 200, 237, 0.18) !important;
+}
+
+.winter-homepage-root .bs-corner path {
+  fill: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-corner rect {
+  stroke: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-side-text span {
+  color: rgba(180, 214, 244, 0.62) !important;
+}
+
+.winter-homepage-root .bs-side-text .bs-side-dot {
+  background: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-geo-pattern path {
+  stroke: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-tagline {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-heading {
+  color: #f2f7fc !important;
+}
+
+.winter-homepage-root .bs-heading em {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-accent__diamond {
+  background: #9ec8ed !important;
+}
+
+.winter-homepage-root .bs-accent__line {
+  background: linear-gradient(to right, #9ec8ed, transparent) !important;
+}
+
+.winter-homepage-root .bs-description {
+  color: rgba(232, 242, 252, 0.72) !important;
+}
+
+.winter-homepage-root .bs-cta {
+  border-color: #9ec8ed !important;
+  color: #f2f7fc !important;
+}
+
+.winter-homepage-root .bs-cta:hover {
+  background: #9ec8ed !important;
+  color: #081320 !important;
+  box-shadow: 0 8px 28px rgba(158, 200, 237, 0.3) !important;
+}
+
+.winter-homepage-root .bs-features {
+  border-color: rgba(158, 200, 237, 0.28) !important;
+  background: rgba(8, 21, 36, 0.56) !important;
+}
+
+.winter-homepage-root .bs-feat-divider {
+  background: linear-gradient(to bottom, transparent 12%, rgba(158, 200, 237, 0.35) 50%, transparent 88%) !important;
+}
+
+.winter-homepage-root .bs-feat__label {
+  color: rgba(236, 245, 254, 0.9) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   5. NEW PRODUCT SLIDER (BEST SELLERS — FROSTED GALLERY)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .best-sellers-tagline {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .best-sellers-heading {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .best-sellers-desc {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .best-sellers-line {
+  background: #2b5c8a !important;
+}
+
+.winter-homepage-root .stagger-row span {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .master-text-col .price-anim-wrap {
+  border-bottom-color: rgba(15, 34, 54, 0.14) !important;
+}
+
+.winter-homepage-root .master-text-col .master-desc,
+.winter-homepage-root .master-desc {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .kinetic-bg-text {
+  color: rgba(15, 40, 68, 0.035) !important;
+}
+
+.winter-homepage-root .master-btn {
+  background: #0f2236 !important;
+  border-color: #0f2236 !important;
+  box-shadow: 0 10px 24px rgba(15, 34, 54, 0.18) !important;
+}
+
+.winter-homepage-root .master-btn::before {
+  background: #4e82b4 !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .winter-homepage-root .master-btn:hover {
+    color: #ffffff !important;
+    border-color: #4e82b4 !important;
+    box-shadow: 0 14px 30px rgba(78, 130, 180, 0.32) !important;
+  }
+}
+
+.winter-homepage-root .slider-qty-selector {
+  border-color: #0f2236 !important;
+}
+
+.winter-homepage-root .slider-qty-selector .qty-btn:hover {
+  background: #0f2236 !important;
+}
+
+.winter-homepage-root .modern-pagination .nav-btn {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .modern-pagination .fraction .line {
+  background: rgba(53, 103, 150, 0.45) !important;
+}
+
+@media (max-width: 991px) {
+  .winter-homepage-root .modern-pagination {
+    background: rgba(244, 249, 255, 0.94) !important;
+    border-color: rgba(126, 168, 207, 0.35) !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   6. GIFT SET BANNER (THE ART OF GIFTING — WINTER TWILIGHT)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .gsb-section {
+  --gsb-wall: linear-gradient(to right,
+      #486079,
+      #3f566e,
+      #344960,
+      #2d4055,
+      #27384b,
+      #223142,
+      #1c2a39,
+      #162230) !important;
+}
+
+@media (max-width: 768px) {
+  .winter-homepage-root .gsb-section {
+    --gsb-wall: linear-gradient(to right,
+        #344960,
+        #4c6682,
+        #364c64,
+        #2e4257,
+        #283a4e,
+        #233345,
+        #1e2c3c,
+        #182432) !important;
+  }
+}
+
+.winter-homepage-root .gsb-bg::after {
+  background:
+    radial-gradient(ellipse 46% 52% at 15% 15%, rgba(205, 228, 250, 0.20) 0%, rgba(158, 200, 237, 0.08) 60%, transparent 100%),
+    linear-gradient(to bottom, rgba(10, 24, 40, 0.28) 0%, transparent 28%) !important;
+}
+
+.winter-homepage-root .gsb-frame {
+  border-color: rgba(226, 240, 254, 0.52) !important;
+  border-top-color: transparent !important;
+}
+
+.winter-homepage-root .gsb-frame::before,
+.winter-homepage-root .gsb-frame::after {
+  background: rgba(226, 240, 254, 0.52) !important;
+}
+
+.winter-homepage-root .gsb-frame-inner {
+  border-color: rgba(226, 240, 254, 0.26) !important;
+  border-top-color: transparent !important;
+}
+
+.winter-homepage-root .gsb-frame-inner::before,
+.winter-homepage-root .gsb-frame-inner::after {
+  background: rgba(226, 240, 254, 0.26) !important;
+}
+
+.winter-homepage-root .gsb-corner path {
+  fill: #e3f0fc !important;
+}
+
+.winter-homepage-root .gsb-corner rect {
+  stroke: #e3f0fc !important;
+}
+
+.winter-homepage-root .gsb-tagline-line {
+  background: linear-gradient(to right, transparent, #a5cef2) !important;
+}
+
+.winter-homepage-root .gsb-tagline-line--r {
+  background: linear-gradient(to left, transparent, #a5cef2) !important;
+}
+
+.winter-homepage-root .gsb-tagline {
+  color: #cfe6fa !important;
+}
+
+.winter-homepage-root .gsb-heading {
+  color: #f4f9ff !important;
+  text-shadow: 0 2px 18px rgba(8, 19, 32, 0.45) !important;
+}
+
+.winter-homepage-root .gsb-heading em {
+  color: #a5cef2 !important;
+}
+
+.winter-homepage-root .gsb-diamond-row__line {
+  background: linear-gradient(to right, transparent, rgba(165, 206, 242, 0.65)) !important;
+}
+
+.winter-homepage-root .gsb-diamond-row__line--r {
+  background: linear-gradient(to left, transparent, rgba(165, 206, 242, 0.65)) !important;
+}
+
+.winter-homepage-root .gsb-diamond-row__gem {
+  background: #a5cef2 !important;
+}
+
+.winter-homepage-root .gsb-description {
+  color: rgba(235, 245, 255, 0.88) !important;
+}
+
+.winter-homepage-root .gsb-cta {
+  border-color: #dcecfb !important;
+  background: #f4f9ff !important;
+  color: #0e2136 !important;
+}
+
+.winter-homepage-root .gsb-cta:hover {
+  background: transparent !important;
+  color: #f4f9ff !important;
+  box-shadow: 0 8px 24px rgba(8, 19, 32, 0.35) !important;
+}
+
+.winter-homepage-root .gsb-features {
+  border-color: rgba(214, 234, 252, 0.45) !important;
+  background: rgba(13, 30, 50, 0.56) !important;
+  box-shadow: 0 8px 30px rgba(8, 19, 32, 0.25) !important;
+}
+
+.winter-homepage-root .gsb-feat-divider {
+  background: linear-gradient(to bottom, transparent 10%, rgba(165, 206, 242, 0.38) 50%, transparent 90%) !important;
+}
+
+.winter-homepage-root .gsb-feat__label {
+  color: #f0f7ff !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   7. NEW GIFT SECTION (FROSTED SNOWDRIFT)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .gs-section,
+.winter-homepage-root .gs-bottom-section {
+  background: #e8eff6 !important;
+}
+
+.winter-homepage-root .gs-header__tagline {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .gs-header__title {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .gs-header__subtitle {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .gs-nav-btn {
+  background: #f7fbff !important;
+  border-color: #a9c6e2 !important;
+  color: #2b5c8a !important;
+}
+
+.winter-homepage-root .gs-nav-btn:hover {
+  background: #356796 !important;
+  color: #ffffff !important;
+  border-color: #356796 !important;
+}
+
+.winter-homepage-root .gs-card__media {
+  box-shadow: 0 6px 22px rgba(15, 34, 54, 0.10) !important;
+}
+
+.winter-homepage-root .gs-card__title {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .gs-card__desc {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .gs-card__link {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .gs-card__link:hover {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .gs-divider__line {
+  background: #9ebbd7 !important;
+}
+
+.winter-homepage-root .gs-divider__icon-wrap,
+.winter-homepage-root .gs-divider__text {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .gs-elevated-box__inner {
+  background: #f4f8fc !important;
+  border: 1px solid rgba(132, 174, 214, 0.35);
+  box-shadow: 0 10px 40px rgba(15, 34, 54, 0.08), 0 2px 12px rgba(15, 34, 54, 0.04) !important;
+}
+
+.winter-homepage-root .gs-banner__btn {
+  border-color: #9ec8ed !important;
+}
+
+.winter-homepage-root .gs-banner__btn:hover {
+  background: #4e82b4 !important;
+  border-color: #4e82b4 !important;
+  box-shadow: 0 6px 20px rgba(78, 130, 180, 0.35) !important;
+}
+
+.winter-homepage-root .gs-features {
+  border-top-color: rgba(15, 34, 54, 0.08) !important;
+}
+
+.winter-homepage-root .gs-feature-divider {
+  background: linear-gradient(to bottom, transparent 15%, #90b7dc 50%, transparent 85%) !important;
+}
+
+.winter-homepage-root .gs-feature__text h4 {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .gs-feature__text p {
+  color: #455e78 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   8. HORIZONTAL SCROLL + DAKHOON SECTION
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .hs-categories-panel,
+.winter-homepage-root .hs-video-panel,
+.winter-homepage-root .hs-essence-panel {
+  background: #e8eff6 !important;
+}
+
+.winter-homepage-root .hs-cat-header__tagline,
+.winter-homepage-root .hs-vid-eyebrow,
+.winter-homepage-root .hs-vid-badge,
+.winter-homepage-root .hs-essence-label {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .hs-cat-header__title,
+.winter-homepage-root .hs-vid-title,
+.winter-homepage-root .hs-essence-title,
+.winter-homepage-root .hs-essence-card__name {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-cat-header__subtitle,
+.winter-homepage-root .hs-vid-sub,
+.winter-homepage-root .hs-essence-desc {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .hs-vid-line,
+.winter-homepage-root .hs-essence-line {
+  background: #7da6cd !important;
+}
+
+.winter-homepage-root .hs-vid-corner {
+  border-color: #6b9bc7 !important;
+}
+
+.winter-homepage-root .hs-vid-inner {
+  box-shadow: 0 0 0 1px rgba(107, 155, 199, 0.35) !important;
+}
+
+.winter-homepage-root .hs-categories-inner .category-carousel .text-center .menu-link {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-categories-inner .category-carousel .btn-videos {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .hs-categories-inner .category-carousel .btn-videos:hover {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-categories-inner .cat-nav-btn {
+  border-color: rgba(15, 34, 54, 0.42) !important;
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-categories-inner .cat-nav-btn:hover:not(:disabled) {
+  background: #0f2236 !important;
+  color: #ffffff !important;
+  border-color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-essence-bg-text {
+  color: rgba(15, 34, 54, 0.04) !important;
+}
+
+.winter-homepage-root .hs-essence-btn {
+  background: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-essence-btn:hover {
+  background: #356796 !important;
+  box-shadow: 0 15px 35px rgba(53, 103, 150, 0.25) !important;
+}
+
+.winter-homepage-root .hs-essence-card__cta {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .hs-essence-card:hover .hs-essence-card__cta {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-nav-inner {
+  background: rgba(244, 249, 255, 0.88) !important;
+  border-color: rgba(126, 168, 207, 0.35) !important;
+}
+
+.winter-homepage-root .hs-counter {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .hs-counter span {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .hs-dot {
+  background: rgba(15, 34, 54, 0.14) !important;
+}
+
+.winter-homepage-root .hs-dot.active {
+  background: #356796 !important;
+}
+
+.winter-homepage-root .hs-scroll-hint {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .hs-hint-line {
+  background: #5f94c4 !important;
+}
+
+/* Dakhoon Section inside HorizontalScroll */
+.winter-homepage-root .dk-section {
+  background: #081320 !important;
+}
+
+.winter-homepage-root .dk-bg::after {
+  background:
+    linear-gradient(to bottom, rgba(7, 19, 34, 0.65) 0%, rgba(10, 26, 46, 0.32) 34%, transparent 54%),
+    linear-gradient(to top, rgba(7, 19, 34, 0.4) 0%, transparent 20%) !important;
+}
+
+.winter-homepage-root .dk-border-frame {
+  border-color: rgba(158, 200, 237, 0.30) !important;
+}
+
+.winter-homepage-root .dk-corner path {
+  fill: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-corner rect {
+  stroke: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-side-text span {
+  color: rgba(180, 214, 244, 0.62) !important;
+}
+
+.winter-homepage-root .dk-side-text .dk-side-dot {
+  background: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-tagline {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-heading {
+  color: #f2f7fc !important;
+}
+
+.winter-homepage-root .dk-heading em {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-accent__diamond {
+  background: #9ec8ed !important;
+}
+
+.winter-homepage-root .dk-accent__line {
+  background: linear-gradient(to right, #9ec8ed, transparent) !important;
+}
+
+.winter-homepage-root .dk-description {
+  color: rgba(232, 242, 252, 0.72) !important;
+}
+
+.winter-homepage-root .dk-cta {
+  border-color: #9ec8ed !important;
+  color: #f2f7fc !important;
+}
+
+.winter-homepage-root .dk-cta:hover {
+  background: #9ec8ed !important;
+  color: #081320 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   9. QUALITY & BOUTIQUE SECTION
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .qb-section,
+.winter-homepage-root .qb-frame {
+  background: linear-gradient(180deg, #f5f9fd 0%, #ebf3fa 100%) !important;
+}
+
+.winter-homepage-root .qb-focus-corner {
+  border-color: #5f94c4 !important;
+}
+
+.winter-homepage-root .qb-tagline {
+  color: #356796 !important;
+}
+
+.winter-homepage-root .qb-title {
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .qb-description {
+  color: #455e78 !important;
+}
+
+.winter-homepage-root .qb-cta {
+  border-color: #0f2236 !important;
+  color: #0f2236 !important;
+}
+
+.winter-homepage-root .qb-cta:hover {
+  background: #0f2236 !important;
+  color: #ffffff !important;
+}
+
+.winter-homepage-root .qb-feat-item {
+  color: #356796 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   10. DESKTOP & MOBILE FOOTER (ARCTIC MIDNIGHT)
+   ═══════════════════════════════════════════════════════════════════════════ */
+.winter-homepage-root .footer.footer_type_1.dark {
+  background: linear-gradient(180deg, #0b192b 0%, #060f1a 100%) !important;
+  border-top: 1px solid rgba(158, 200, 237, 0.25);
+}
+
+.winter-homepage-root .footer.footer_type_1.dark .service-promotion.horizontal {
+  border-bottom-color: rgba(158, 200, 237, 0.2) !important;
+}
+
+.winter-homepage-root .footer.footer_type_1.dark .service-promotion__icon svg {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .footer.footer_type_1.dark .sub-menu__title {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .footer.footer_type_1.dark .menu-link:hover,
+.winter-homepage-root .footer.footer_type_1.dark .footer__social-link:hover {
+  color: #9ec8ed !important;
+}
+
+.winter-homepage-root .footer.footer_type_1.dark .footer-bottom {
+  border-top-color: rgba(158, 200, 237, 0.18) !important;
+}
+
+.winter-homepage-root .winter-mobile-footer-wrap {
+  background: linear-gradient(180deg, #0b192b 0%, #060f1a 100%) !important;
+  border-top: 1px solid rgba(158, 200, 237, 0.25);
+}
+
+.winter-homepage-root .winter-mobile-footer-wrap .MuiAccordionSummary-root,
+.winter-homepage-root .winter-mobile-footer-wrap .MuiAccordionDetails-root {
+  background-color: #091524 !important;
+  border-bottom: 1px solid rgba(158, 200, 237, 0.12);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   11. WINTER ARTWORK ELEMENTS (PAINTED MOUNTAINS, UAE SKYLINE & FROST)
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.winter-horizon-wrap {
+  pointer-events: none;
+  user-select: none;
+  overflow: hidden;
+}
+
+.winter-horizon-img,
+.winter-artwork-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Header Desktop Subtle Simple Winter Mountains */
+.header--winter-theme .winter-middle-inner {
+  min-height: 112px;
+  padding-top: 0.6rem !important;
+  padding-bottom: 0.6rem !important;
+  z-index: 4;
+}
+
+.header--winter-theme .winter-header-artwork {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+  overflow: hidden;
+}
+
+.header--winter-theme .winter-header-mountains-simple {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 82%;
+  object-fit: cover;
+  object-position: center bottom;
+  opacity: 0.24;
+  pointer-events: none;
+  user-select: none;
+  -webkit-mask-image:
+    linear-gradient(to top, rgba(0, 0, 0, 0.9) 35%, transparent 100%),
+    linear-gradient(to right,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.6) 28%,
+      rgba(0, 0, 0, 0.12) 45%,
+      rgba(0, 0, 0, 0.12) 55%,
+      rgba(0, 0, 0, 0.6) 72%,
+      rgba(0, 0, 0, 0.9) 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to top, rgba(0, 0, 0, 0.9) 35%, transparent 100%),
+    linear-gradient(to right,
+      rgba(0, 0, 0, 0.9) 0%,
+      rgba(0, 0, 0, 0.6) 28%,
+      rgba(0, 0, 0, 0.12) 45%,
+      rgba(0, 0, 0, 0.12) 55%,
+      rgba(0, 0, 0, 0.6) 72%,
+      rgba(0, 0, 0, 0.9) 100%);
+  mask-composite: intersect;
+}
+
+.header--winter-theme .header-middle .logo {
+  position: relative;
+  z-index: 4;
+}
+
+.header--winter-theme .header-middle .logo::before {
+  content: "";
+  position: absolute;
+  inset: -14px -34px;
+  background: radial-gradient(circle,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(244, 249, 255, 0.72) 55%,
+      transparent 100%);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.header--winter-theme .header-tools,
+.header--winter-theme .heeader-top__right {
+  position: relative;
+  z-index: 4;
+}
+
+.header-bottom-wrapper--winter-theme {
+  box-shadow: 0 4px 18px rgba(126, 168, 207, 0.14);
+}
+
+@media (max-width: 1440px) {
+  .header--winter-theme .winter-middle-inner {
+    min-height: 98px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .header--winter-theme .winter-middle-inner {
+    min-height: 88px;
+  }
+}
+
+/* Mobile Header & Drawer Subtle Mountains */
+.header-mobile--winter-theme .winter-mobile-mountains-simple {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 78%;
+  object-fit: cover;
+  object-position: center bottom;
+  opacity: 0.22;
+  pointer-events: none;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top, #000 35%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 35%, transparent 100%);
+}
+
+.header-mobile--winter-theme .winter-mobile-nav-decor {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 52px;
+  height: 150px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.mobile-menu-opened .header-mobile--winter-theme .winter-mobile-nav-decor {
+  opacity: 0.28;
+}
+
+.header-mobile--winter-theme .winter-mobile-nav-mountains {
+  width: 100%;
+  height: 100%;
+}
+
+/* Mega-Menu Subtle Horizon */
+.mega-menu--winter-theme {
+  position: absolute;
+  overflow: hidden;
+}
+
+.mega-menu--winter-theme .winter-mega-decor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 145px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  opacity: 0.24;
+  -webkit-mask-image: linear-gradient(to top, #000 45%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 45%, transparent 100%);
+}
+
+.mega-menu--winter-theme .winter-mega-mountains {
+  width: 100%;
+  height: 100%;
+}
+
+/* Hero Horizon Mountains & UAE Skyline (compact subtle edge, never over banner) */
+.winter-homepage-root .winter-hero-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(60px, 7.5vw, 105px);
+  opacity: 0.30;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 40%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 40%, transparent 100%);
+}
+
+/* TabSlider Header & Product Card Artwork */
+.winter-tab-section .winter-tab-header-mountains {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: clamp(130px, 16vw, 210px);
+  opacity: 0.30;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.85) 35%, transparent 100%);
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__winter-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: 0 0 14px 14px;
+  opacity: 0.34;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 55%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 55%, transparent 100%);
+}
+
+.winter-tab-slider .product-card--winter-theme .pc__winter-mountains-svg {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+/* Section 2 (Signature Selections) — Full Uncropped Midnight Mountains + UAE Skyline */
+.winter-homepage-root .winter-bs-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  overflow: visible;
+  opacity: 0.58;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top,
+      rgba(0, 0, 0, 0.95) 58%,
+      rgba(0, 0, 0, 0.65) 84%,
+      transparent 100%);
+  mask-image: linear-gradient(to top,
+      rgba(0, 0, 0, 0.95) 58%,
+      rgba(0, 0, 0, 0.65) 84%,
+      transparent 100%);
+}
+
+.winter-homepage-root .winter-bs-mountains .winter-horizon-img {
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  object-position: center bottom;
+}
+
+.winter-homepage-root .bs-text-block {
+  position: relative;
+  z-index: 4;
+}
+
+.winter-homepage-root .winter-bs-corner-ornament {
+  position: absolute;
+  top: 14px;
+  width: 78px;
+  height: 78px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.winter-homepage-root .winter-bs-corner-ornament--tl {
+  left: 14px;
+}
+
+.winter-homepage-root .winter-bs-corner-ornament--tr {
+  right: 14px;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 768px) {
+  .winter-homepage-root .winter-bs-corner-ornament {
+    width: 52px;
+    height: 52px;
+    top: 8px;
+  }
+
+  .winter-homepage-root .winter-bs-corner-ornament--tl {
+    left: 8px;
+  }
+
+  .winter-homepage-root .winter-bs-corner-ornament--tr {
+    right: 8px;
+  }
+}
+
+/* NewProductSlider Bottom Alpine Horizon */
+.winter-homepage-root .winter-gallery-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(110px, 14vw, 195px);
+  opacity: 0.34;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 48%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 48%, transparent 100%);
+}
+
+/* GiftSetBanner Frost Ornaments */
+.winter-homepage-root .winter-gsb-ornament {
+  position: absolute;
+  top: 12px;
+  width: 82px;
+  height: 82px;
+  pointer-events: none;
+  user-select: none;
+  z-index: 4;
+  opacity: 0.8;
+}
+
+.winter-homepage-root .winter-gsb-ornament--tl {
+  left: 12px;
+}
+
+.winter-homepage-root .winter-gsb-ornament--tr {
+  right: 12px;
+  transform: scaleX(-1);
+}
+
+@media (max-width: 768px) {
+  .winter-homepage-root .winter-gsb-ornament {
+    width: 54px;
+    height: 54px;
+  }
+}
+
+/* NewGiftSection Mountain Horizon */
+.winter-homepage-root .winter-gs-mountains {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: clamp(115px, 15vw, 200px);
+  opacity: 0.32;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 35%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.88) 35%, transparent 100%);
+}
+
+.winter-homepage-root .gs-divider,
+.winter-homepage-root .gs-elevated-box {
+  position: relative;
+  z-index: 2;
+}
+
+/* HorizontalScroll & Dakhoon Artwork */
+.winter-homepage-root .winter-hs-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(120px, 16vw, 215px);
+  opacity: 0.38;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 50%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 50%, transparent 100%);
+}
+
+.winter-homepage-root .hs-cat-header,
+.winter-homepage-root .hs-categories-inner,
+.winter-homepage-root .hs-essence-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.winter-homepage-root .winter-dk-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(130px, 18vw, 240px);
+  opacity: 0.45;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 45%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.95) 45%, transparent 100%);
+}
+
+/* Quality & Boutique Valley Horizon (UAE Skyline + Mountains) */
+.winter-homepage-root .winter-qb-mountains {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: clamp(125px, 16vw, 220px);
+  opacity: 0.36;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 50%, transparent 100%);
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.92) 50%, transparent 100%);
+}
+
+/* Footer Arctic Night Horizon (Mountains + UAE Skyline) */
+.winter-homepage-root .footer--winter-theme {
+  position: relative;
+  overflow: hidden;
+}
+
+.winter-homepage-root .footer--winter-theme .footer-top,
+.winter-homepage-root .footer--winter-theme .footer-middle,
+.winter-homepage-root .footer--winter-theme .footer-bottom {
+  position: relative;
+  z-index: 2;
+}
+
+.winter-homepage-root .winter-footer-mountains {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  height: clamp(140px, 18vw, 250px);
+  opacity: 0.38;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 42%, transparent 100%);
+  mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.95) 42%, transparent 100%);
+}

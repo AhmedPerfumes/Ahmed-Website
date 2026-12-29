@@ -23,6 +23,8 @@ import {
   UaeSkylineBackdrop,
 } from "@/components/common/ProductCard";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterCompactMountains, WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 import { removeSpecialCharactersAndAmp } from "@/utils/shop";
 
 const BASE_URL = process.env.NEXT_PUBLIC_API_URL || "";
@@ -110,6 +112,7 @@ export default function PopularProducts() {
   const { addProductToCart, cartProducts, setCartProducts, triggerToast } = useContextElement();
   const locale = useLocale();
   const isUaeTheme = useUaeTheme();
+  const isWinterTheme = useWinterTheme();
 
   const { currency, isLoading: isMenuLoading } = useMenu();
 
@@ -264,7 +267,7 @@ export default function PopularProducts() {
   }, [currentCategory, initialSlideIndex]);
 
   return (
-    <section className={styles.section}>
+    <section className={`${styles.section}${isWinterTheme ? " winter-tab-section" : ""}`}>
       {loading ? (
         <TabSliderSkeleton />
       ) : (
@@ -272,27 +275,35 @@ export default function PopularProducts() {
           {/* Subtle texture overlay */}
           <div className={styles.noiseOverlay} />
 
+          {isWinterTheme && (
+            <WinterMountainHorizon
+              className="winter-tab-header-mountains"
+              variant="light"
+              withStars
+            />
+          )}
+
           {/* ===== PREMIUM HEADER & TABS ===== */}
           <div className={styles.headerWrapper}>
-            <div className={styles.headerGlow} />
+            <div className={`${styles.headerGlow}${isWinterTheme ? " winter-tab-glow" : ""}`} />
 
             {/* Sub-tagline with animation */}
             <motion.div
-              className={styles.subTagline}
+              className={`${styles.subTagline}${isWinterTheme ? " winter-tab-subtagline" : ""}`}
               style={{ fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif" }}
               initial={{ opacity: 0, y: 15 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.7, ease: "easeOut" }}
             >
-              <span className={styles.subTaglineLine} />
+              <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
               {t("subTitle")}
-              <span className={styles.subTaglineLine} />
+              <span className={`${styles.subTaglineLine}${isWinterTheme ? " winter-tab-subtagline-line" : ""}`} />
             </motion.div>
 
             {/* Main title with rich gradient & glow */}
             <motion.h2
-              className={styles.mainTitle}
+              className={`${styles.mainTitle}${isWinterTheme ? " winter-tab-title" : ""}`}
               style={{
                 fontFamily: locale === 'ar' ? 'inherit' : "'Playfair Display', serif",
                 letterSpacing: locale === 'ar' ? '0' : '2px',
@@ -313,14 +324,14 @@ export default function PopularProducts() {
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 1, delay: 0.2, ease: "easeInOut" }}
             >
-              <div className={styles.dividerLineLeft} />
+              <div className={`${styles.dividerLineLeft}${isWinterTheme ? " winter-tab-divider-left" : ""}`} />
               <motion.div
-                className={styles.dividerDiamond}
+                className={`${styles.dividerDiamond}${isWinterTheme ? " winter-tab-diamond" : ""}`}
                 initial={{ rotate: 0, scale: 0 }}
                 whileInView={{ rotate: 45, scale: 1 }}
                 transition={{ duration: 0.6, delay: 0.6 }}
               />
-              <div className={styles.dividerLineRight} />
+              <div className={`${styles.dividerLineRight}${isWinterTheme ? " winter-tab-divider-right" : ""}`} />
             </motion.div>
 
             {/* Micro-animated Underline Tabs */}
@@ -343,7 +354,9 @@ export default function PopularProducts() {
                   }}
                   className={styles.tabButton}
                   style={{
-                    color: currentCategory === cat.id ? "#1a1714" : "#8a8078",
+                    color: currentCategory === cat.id
+                      ? (isWinterTheme ? "#0f2236" : "#1a1714")
+                      : (isWinterTheme ? "#4f6b87" : "#8a8078"),
                     fontWeight: currentCategory === cat.id ? 700 : 500,
                     fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif",
                     fontSize: locale === 'ar' ? 'clamp(0.95rem, 2.5vw, 1.1rem)' : 'clamp(0.75rem, 2vw, 0.85rem)',
@@ -360,7 +373,7 @@ export default function PopularProducts() {
                         left: 0,
                         right: 0,
                         height: '2px',
-                        background: '#1a1714'
+                        background: isWinterTheme ? '#2b5c8a' : '#1a1714'
                       }}
                       transition={{ type: "spring", stiffness: 380, damping: 30 }}
                     />
@@ -371,7 +384,7 @@ export default function PopularProducts() {
           </div>
 
           <motion.div
-            className={styles.minimalSeparator}
+            className={`${styles.minimalSeparator}${isWinterTheme ? " winter-tab-separator" : ""}`}
             initial={{ opacity: 0, scaleX: 0 }}
             whileInView={{ opacity: 1, scaleX: 1 }}
             viewport={{ once: true }}
@@ -379,8 +392,7 @@ export default function PopularProducts() {
           />
 
           {/* ===== SLIDER ===== */}
-          {/* ===== SLIDER ===== */}
-          <div className={`popularProductsGutter ${styles.sliderContainer} ${isUaeTheme ? styles.sliderContainerUae : ""}`}>
+          <div className={`popularProductsGutter ${styles.sliderContainer} ${isUaeTheme ? styles.sliderContainerUae : isWinterTheme ? "winter-tab-slider" : ""}`}>
             <Swiper
               key={currentCategory}
               modules={[Keyboard]}
@@ -416,8 +428,8 @@ export default function PopularProducts() {
                   <SwiperSlide key={item.product_id}>
                     <div className="product-card-wrapper">
                       <div
-                        className={`product-card${isUaeTheme ? " product-card--uae-theme" : ""}`}
-                        style={isUaeTheme ? undefined : { background: "#f5f1eb" }}
+                        className={`product-card${isUaeTheme ? " product-card--uae-theme" : isWinterTheme ? " product-card--winter-theme" : ""}`}
+                        style={isUaeTheme || isWinterTheme ? undefined : { background: "#f5f1eb" }}
                       >
                         {isUaeTheme && (
                           <>
@@ -426,10 +438,33 @@ export default function PopularProducts() {
                             <UaeSkylineBackdrop />
                           </>
                         )}
+                        {!isUaeTheme && isWinterTheme && (
+                          <>
+                            <svg
+                              className="pc__winter-frost-corner"
+                              viewBox="0 0 32 32"
+                              fill="none"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M16 3v26M3 16h26M6.8 6.8l18.4 18.4M25.2 6.8L6.8 25.2M13.5 6.5L16 9l2.5-2.5M13.5 25.5L16 23l2.5 2.5M6.5 13.5L9 16l-2.5 2.5M25.5 13.5L23 16l2.5 2.5"
+                                stroke="#5f94c4"
+                                strokeWidth="1.25"
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                            <div className="pc__winter-mountains" aria-hidden="true">
+                              <WinterCompactMountains
+                                className="pc__winter-mountains-svg"
+                                variant="light"
+                              />
+                            </div>
+                          </>
+                        )}
 
                         <div
                           className="pc__img-wrapper"
-                          style={isUaeTheme ? undefined : { mixBlendMode: "multiply" }}
+                          style={isUaeTheme || isWinterTheme ? undefined : { mixBlendMode: "multiply" }}
                         >
                           <Link
                             href={`/${locale}/shop/${clean(
@@ -592,7 +627,7 @@ export default function PopularProducts() {
           </div>
 
           {/* ===== INFO BLOCK ===== */}
-          <div className={`${styles.infoBlock} ${isUaeTheme ? styles.infoBlockUae : ""}`}>
+          <div className={`${styles.infoBlock} ${isUaeTheme ? styles.infoBlockUae : isWinterTheme ? "winter-info-block" : ""}`}>
             <AnimatePresence mode="popLayout">
               {activeProduct && (
                 <motion.div
@@ -604,18 +639,18 @@ export default function PopularProducts() {
                   className={styles.infoBlockInner}
                 >
                   <div className={styles.categoryLabelWrapper}>
-                    <div className={styles.categoryLabelLine} />
+                    <div className={`${styles.categoryLabelLine}${isWinterTheme ? " winter-category-line" : ""}`} />
                     <span
-                      className={styles.categoryLabel}
+                      className={`${styles.categoryLabel}${isWinterTheme ? " winter-category-label" : ""}`}
                       style={{ fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif" }}
                     >
                       {locale === 'ar' ? activeProduct.category_name_ar : activeProduct.category_name}
                     </span>
-                    <div className={styles.categoryLabelLine} />
+                    <div className={`${styles.categoryLabelLine}${isWinterTheme ? " winter-category-line" : ""}`} />
                   </div>
 
                   <h3
-                    className={styles.productName}
+                    className={`${styles.productName}${isWinterTheme ? " winter-product-name" : ""}`}
                     style={{
                       fontFamily: locale === 'ar' ? 'inherit' : "'Playfair Display', serif",
                       fontStyle: locale === 'ar' ? 'normal' : 'italic'
@@ -625,7 +660,7 @@ export default function PopularProducts() {
                   </h3>
 
                   <div
-                    className={styles.productPrice}
+                    className={`${styles.productPrice}${isWinterTheme ? " winter-product-price" : ""}`}
                     style={{ fontFamily: locale === 'ar' ? 'inherit' : "'Inter', sans-serif" }}
                   >
                     {renderPrice(activeProduct, currency)}
@@ -636,7 +671,7 @@ export default function PopularProducts() {
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               <Link
                 href={currentCategory === "All" ? `/${locale}/shop` : `/${locale}/product-category/${clean(currentCategory)}`}
-                className={styles.collectionButton}
+                className={`${styles.collectionButton}${isWinterTheme ? " winter-collection-btn" : ""}`}
               >
                 <span>{t("viewFullCollection")}</span>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

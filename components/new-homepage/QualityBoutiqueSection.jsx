@@ -6,10 +6,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { motion } from "framer-motion";
 import { PiMapPinLight, PiClockCounterClockwiseLight, PiCertificateLight } from "react-icons/pi";
 import VideoPanel from "@/components/VideoPanel";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 const QualityBoutiqueSection = () => {
     const locale = useLocale();
     const t = useTranslations();
+    const isWinterTheme = useWinterTheme();
+    const certIconColor = isWinterTheme ? "#4c82b3" : "#b9a16b";
 
     return (
         <section className="qb-section">
@@ -342,7 +346,7 @@ const QualityBoutiqueSection = () => {
                                 {t("For over 20 years Ahmed Al Maghribi Perfumes has been dedicated to creating luxurious timeless scents Using only the finest natural ingredients we ensure every fragrance is crafted with precision and excellence offering lasting quality")}
                             </p>
                             <div className="qb-feat-item">
-                                <PiCertificateLight size={24} color="#b9a16b" />
+                                <PiCertificateLight size={24} color={certIconColor} />
                                 <span>{t("Heritage of Excellence")}</span>
                             </div>
                         </div>
@@ -392,6 +396,14 @@ const QualityBoutiqueSection = () => {
                  
                 </div>
             </div>
+
+            {isWinterTheme && (
+                <WinterMountainHorizon
+                    className="winter-qb-mountains"
+                    variant="light"
+                    artwork="skyline"
+                />
+            )}
         </section>
     );
 };
