@@ -1,3 +1,4 @@
+import { buildStaticPageMetadata } from "@/utlis/seoHelper";
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
 import Script from 'next/script' 
@@ -8,13 +9,18 @@ import Clients from "@/components/otherPages/about/Clients";
 import Services from "@/components/otherPages/about/Services";
 import React from "react";
 
-export const metadata = {
-  title: "Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
-  description: "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
-  icons: {
-      icon: "/assets/images/ahmed-favicon.png",
-  },
-};
+export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
+  const locale = resolvedParams?.locale || "en";
+
+  return buildStaticPageMetadata({
+    pageKey: "about",
+    locale,
+    path: "/about",
+    defaultTitle: "Buy Best Perfumes Online | Ahmed Al Maghribi Perfumes",
+    defaultDesc: "Buy Best Perfumes Online Ahmed Al Maghribi Perfumes.",
+  });
+}
 
 export default function AboutPage() {
   const jsonLd = {                              // ← ADD THIS

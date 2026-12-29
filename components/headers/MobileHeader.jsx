@@ -23,9 +23,12 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter, usePathname } from "../../i18n/routing";
 import { useMenu } from "@/context/MenuContext";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterCompactMountains, WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 export default function MobileHeader() {
   const { topHeader, currency, countries } = useMenu();
   const isUaeTheme = useUaeTheme();
+  const isWinterTheme = useWinterTheme();
   const activeCountryOptions = (countries && countries.length > 0)
     ? countries.map(c => ({ text: c.name, link: c.link || "#" }))
     : currencyOptions;
@@ -234,6 +237,27 @@ export default function MobileHeader() {
             </div>
           </div>
         </div>
+      ) : isWinterTheme ? (
+        <div className="winter-mobile-top-bar d-flex align-items-center d-lg-none" style={{ overflow: "hidden" }}>
+          <div className="marquee-track marquee-ltr" dir="ltr">
+            {[0, 1, 2].map((dup) => (
+              <div key={dup} className="marquee-content d-flex align-items-center">
+                {topHeader.map((elm, i) => (
+                  <span key={`${dup}-${i}`} className="d-flex align-items-center flex-nowrap">
+                    <Link
+                      href={`/${locale}/${elm.color}`}
+                      className="text-decoration-none mx-3"
+                      style={{ color: "#eef6ff", textTransform: "uppercase", fontSize: "10px", fontWeight: 500, whiteSpace: "nowrap" }}
+                    >
+                      {t(elm.title)}
+                    </Link>
+                    <span style={{ color: "rgba(158, 200, 237, 0.72)", fontSize: "10px" }}>❄</span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
       ) : (
         <div className="bg-black d-flex align-items-center d-lg-none" style={{ height: "2.5rem", overflow: "hidden" }}>
           <div
@@ -276,7 +300,7 @@ export default function MobileHeader() {
         </div>
       )}
 
-      <div className={`header-mobile header_sticky header_sticky-active${isUaeTheme ? " header-mobile--uae-theme" : ""}`} style={{ position: 'sticky', top: 0, zIndex: 100 }} >
+      <div className={`header-mobile header_sticky header_sticky-active${isUaeTheme ? " header-mobile--uae-theme" : isWinterTheme ? " header-mobile--winter-theme" : ""}`} style={{ position: 'sticky', top: 0, zIndex: 100 }} >
         {isUaeTheme && (
           <>
             <img
@@ -293,7 +317,14 @@ export default function MobileHeader() {
             />
           </>
         )}
-        <div className="container position-relative h-100 overflow-hidden" style={{ minHeight: '60px', ...(isUaeTheme ? { zIndex: 2 } : {}) }}>
+        {!isUaeTheme && isWinterTheme && (
+          <WinterCompactMountains
+            className="winter-mobile-mountains-simple"
+            variant="light"
+            artwork="mountains"
+          />
+        )}
+        <div className="container position-relative h-100 overflow-hidden" style={{ minHeight: '60px', ...(isUaeTheme || isWinterTheme ? { zIndex: 2 } : {}) }}>
           {/* Default Header Content Wrapper */}
           <div
             className="w-100 h-100 d-flex align-items-center justify-content-between px-3"
@@ -561,7 +592,17 @@ export default function MobileHeader() {
             </div>
           )}
 
-          <div className="container position-relative" style={isUaeTheme ? { zIndex: 2 } : undefined}>
+          {!isUaeTheme && isWinterTheme && (
+            <div className="winter-mobile-nav-decor" aria-hidden="true">
+              <WinterMountainHorizon
+                className="winter-mobile-nav-mountains"
+                variant="light"
+                artwork="mountains"
+              />
+            </div>
+          )}
+
+          <div className="container position-relative" style={isUaeTheme || isWinterTheme ? { zIndex: 2 } : undefined}>
             <div className="overflow-hidden">
               <ul className="navigation__list list-unstyled position-relative">
                 <MobileNav />

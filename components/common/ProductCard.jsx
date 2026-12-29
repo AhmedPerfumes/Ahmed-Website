@@ -10,6 +10,7 @@ import { useContextElement } from "@/context/Context";
 import LabelIcon from "@/components/labels/LabelIcon";
 import { useBogoCampaigns, getCampaignForProduct } from "@/utils/bogo";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterProductCardTheme } from "@/utils/winterTheme";
 import { Skeleton } from "@mui/material";
 import {
   removeSpecialCharactersAndAmp,
@@ -470,6 +471,41 @@ export const UaeSkylineBackdrop = () => (
 );
 
 /**
+ * Decorative subtle winter frost crystal corner SVG for Winter product cards.
+ */
+export const WinterCardFrostCorner = () => (
+  <svg
+    className="pc__winter-frost-tr"
+    viewBox="0 0 36 36"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+  >
+    <path
+      d="M18 4v28M4 18h28M8.1 8.1l19.8 19.8M27.9 8.1L8.1 27.9M15.2 7.8L18 10.6l2.8-2.8M15.2 28.2L18 25.4l2.8 2.8M7.8 15.2L10.6 18l-2.8 2.8M28.2 15.2L25.4 18l2.8 2.8"
+      stroke="#5f94c4"
+      strokeWidth="1.25"
+      strokeLinecap="round"
+    />
+  </svg>
+);
+
+/**
+ * Decorative snow-capped mountains & frosted UAE skyline backdrop for Winter product cards.
+ */
+export const WinterCardSkylineBackdrop = () => (
+  <div className="pc__winter-backdrop" aria-hidden="true">
+    <img
+      src="/assets/images/winter/winter-header-skyline.webp"
+      alt=""
+      loading="lazy"
+      decoding="async"
+      className="pc__winter-backdrop-img"
+    />
+  </div>
+);
+
+/**
  * Standard reusable Product Card helper component.
  * References the canonical design and logic from Shop1.jsx.
  */
@@ -513,6 +549,7 @@ export default function ProductCard({
 
   const bogoCampaigns = useBogoCampaigns();
   const isUaeTheme = useUaeTheme();
+  const isWinterCard = useWinterProductCardTheme();
   const bogoCampaign = useMemo(
     () => getCampaignForProduct(bogoCampaigns, elm?.product_id),
     [bogoCampaigns, elm?.product_id]
@@ -662,6 +699,8 @@ export default function ProductCard({
 
   const resolvedCardClassName = isUaeTheme
     ? `${cardClassName} product-card--uae-theme`
+    : isWinterCard
+    ? `${cardClassName} product-card--winter-theme`
     : cardClassName;
 
   const cardContent = (
@@ -672,6 +711,12 @@ export default function ProductCard({
           <UaeRibbonTopRight />
           <UaeRibbonBottomLeft />
           <UaeSkylineBackdrop />
+        </>
+      )}
+      {!isUaeTheme && isWinterCard && (
+        <>
+          <WinterCardFrostCorner />
+          <WinterCardSkylineBackdrop />
         </>
       )}
 
@@ -704,7 +749,7 @@ export default function ProductCard({
 
         {/* Top-Right: Countdown Box + Optional Labels */}
         <div
-          className={`position-absolute top-0 end-0 mt-2 me-2 d-flex flex-column align-items-end${isUaeTheme ? " pc__top-right-meta" : ""}`}
+          className={`position-absolute top-0 end-0 mt-2 me-2 d-flex flex-column align-items-end${isUaeTheme ? " pc__top-right-meta" : isWinterCard ? " pc__top-right-meta--winter" : ""}`}
           style={{ gap: "4px", zIndex: 6, pointerEvents: "none" }}
         >
           {isDiscountActive &&
@@ -767,7 +812,7 @@ export default function ProductCard({
               <div
                 className="product-label label--bogo"
                 style={
-                  isUaeTheme
+                  isUaeTheme || isWinterCard
                     ? isDiscountActive
                       ? { top: "38px" }
                       : undefined
@@ -827,7 +872,7 @@ export default function ProductCard({
 
       <div className="pc__info position-relative">
         {showCategory && displayCategory && (
-          isUaeTheme ? (
+          isUaeTheme || isWinterCard ? (
             <div className="pc__category-wrap">
               <span className="pc__category-line pc__category-line--left" aria-hidden="true" />
               <p className="pc__category">{displayCategory}</p>

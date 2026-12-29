@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Navigation } from "swiper/modules";
 import { PiGiftLight, PiFlowerLotusLight, PiStarLight, PiHeartLight } from "react-icons/pi";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 
 // Import Swiper styles
@@ -128,6 +130,8 @@ function GiftCard({ item, index, locale }) {
 const NewGiftSection = () => {
     const locale = useLocale();
     const t = useTranslations();
+    const isWinterTheme = useWinterTheme();
+    const featIconColor = isWinterTheme ? "#4c82b3" : "#b9a16b";
 
     return (
         <div className="gs-wrapper" style={{ position: "relative" }}>
@@ -197,6 +201,13 @@ const NewGiftSection = () => {
                 SECTION 2: DIVIDER + BANNERS + FEATURES (unified box)
                 ═══════════════════════════════════════ */}
             <section className="gs-bottom-section">
+                {isWinterTheme && (
+                    <WinterMountainHorizon
+                        className="winter-gs-mountains"
+                        variant="light"
+                        withStars
+                    />
+                )}
                 {/* ── DIVIDER ── */}
                 <div className="gs-divider">
                     <div className="gs-divider__line" />
@@ -244,7 +255,7 @@ const NewGiftSection = () => {
                             {/* Premium Packaging */}
                             <div className="gs-feature-item">
                                 <div className="gs-feature__icon">
-                                    <PiGiftLight size={28} color="#b9a16b" />
+                                    <PiGiftLight size={28} color={featIconColor} />
                                 </div>
                                 <div className="gs-feature__text">
                                     <h4>{t("Premium Packaging")}</h4>
@@ -257,7 +268,7 @@ const NewGiftSection = () => {
                             {/* Luxurious Fragrances */}
                             <div className="gs-feature-item">
                                 <div className="gs-feature__icon">
-                                    <PiFlowerLotusLight size={28} color="#b9a16b" />
+                                    <PiFlowerLotusLight size={28} color={featIconColor} />
                                 </div>
                                 <div className="gs-feature__text">
                                     <h4>{t("Luxurious Fragrances")}</h4>
@@ -270,7 +281,7 @@ const NewGiftSection = () => {
                             {/* Perfect for Every Occasion */}
                             <div className="gs-feature-item">
                                 <div className="gs-feature__icon">
-                                    <PiStarLight size={28} color="#b9a16b" />
+                                    <PiStarLight size={28} color={featIconColor} />
                                 </div>
                                 <div className="gs-feature__text">
                                     <h4>{t("Perfect for Every Occasion")}</h4>
@@ -283,7 +294,7 @@ const NewGiftSection = () => {
                             {/* Made to be Remembered */}
                             <div className="gs-feature-item">
                                 <div className="gs-feature__icon">
-                                    <PiHeartLight size={28} color="#b9a16b" />
+                                    <PiHeartLight size={28} color={featIconColor} />
                                 </div>
                                 <div className="gs-feature__text">
                                     <h4>{t("Made to be Remembered")}</h4>

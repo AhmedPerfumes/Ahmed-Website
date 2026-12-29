@@ -1,10 +1,11 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import React from "react";
 import Header14 from "@/components/headers/Header14";
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
 import CityWalk from "@/components/campagin/Citywalk";
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
   const baseUrl = process.env.NEXT_PUBLIC_DEFAULT_ORIGIN || "https://ae.ahmedalmaghribi.com";
@@ -37,6 +38,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "sale", path: "/sale" },
+  getLegacyMetadata
+);
 
 const Citywalk = () => {
   return (

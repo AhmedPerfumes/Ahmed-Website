@@ -16,6 +16,8 @@ import { usePathname } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { useMenu } from "@/context/MenuContext";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 export default function Nav({ categoriesSubCategories }) {
   // console.log('000000000', categoriesSubCategories);
@@ -24,6 +26,7 @@ export default function Nav({ categoriesSubCategories }) {
   const pathname = usePathname();
   const { homeSliders } = useMenu();
   const isUaeTheme = useUaeTheme();
+  const isWinterTheme = useWinterTheme();
 
   const isSaleLink = (link) => {
     if (!link) return false;
@@ -108,7 +111,7 @@ export default function Nav({ categoriesSubCategories }) {
           {t(item.name)}
         </Link>
         {hasSubCategories ?
-          <div className={`mega-menu${isUaeTheme ? " mega-menu--uae-theme" : ""}`}>
+          <div className={`mega-menu${isUaeTheme ? " mega-menu--uae-theme" : isWinterTheme ? " mega-menu--winter-theme" : ""}`}>
             {isUaeTheme && (
               <div className="uae-mega-decor" aria-hidden="true">
                 <img
@@ -122,6 +125,15 @@ export default function Nav({ categoriesSubCategories }) {
                   alt=""
                   loading="lazy"
                   className="uae-mega-decor__flag"
+                />
+              </div>
+            )}
+            {!isUaeTheme && isWinterTheme && (
+              <div className="winter-mega-decor" aria-hidden="true">
+                <WinterMountainHorizon
+                  className="winter-mega-mountains"
+                  variant="light"
+                  artwork="skyline"
                 />
               </div>
             )}

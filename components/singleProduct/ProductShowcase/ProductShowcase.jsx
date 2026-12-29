@@ -4,6 +4,7 @@ import { motion, AnimatePresence, useMotionValue, useSpring, useTransform, useRe
 import Link from "next/link";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
+import { useWinterTheme } from "@/utils/winterTheme";
 import "./KSeriesShowcase.css";
 
 // Each era has a background colour taken from its bottle.
@@ -46,6 +47,45 @@ const ERAS = [
   },
 ];
 
+const WINTER_ERAS = [
+  {
+    year: "2000",
+    label: "K 2000",
+    word: "THE ROOTS",
+    tag: "The Roots",
+    text: "Mr. Kafeel Ahmed’s beginnings: a return to authenticity, where every drop is a story of craftsmanship born from nature.",
+    img: "/assets/images/kseries/bottle/past_center.png",
+    bg: "radial-gradient(ellipse at 50% 55%, #e6eef6 0%, #bdcfdf 55%, #8ba8c4 100%)",
+    ink: "#0c1d30",
+    accent: "#295178",
+    ghost: "rgba(32, 68, 104, 0.16)",
+  },
+  {
+    year: "2025",
+    label: "K 2025",
+    word: "THE ALCHEMY LAB",
+    tag: "The Alchemy Lab",
+    text: "Mr. Kafeel Ahmed’s creative evolution: science, soul and scent blended into a work of living art.",
+    img: "/assets/images/kseries/bottle/present_center.png",
+    bg: "radial-gradient(ellipse at 50% 55%, #f1f6fb 0%, #cedee9 55%, #9cb8d1 100%)",
+    ink: "#0d2033",
+    accent: "#325e8a",
+    ghost: "rgba(38, 78, 118, 0.15)",
+  },
+  {
+    year: "2050",
+    label: "K 2050",
+    word: "THE BEYOND",
+    tag: "The Beyond",
+    text: "An olfactory glimpse into tomorrow, where scent becomes emotion: the ultimate expression of imagination and connection.",
+    img: "/assets/images/kseries/bottle/future_center.png",
+    bg: "radial-gradient(ellipse at 50% 55%, #dceaf7 0%, #a5c3df 55%, #6f95b8 100%)",
+    ink: "#09192b",
+    accent: "#1f466e",
+    ghost: "rgba(25, 62, 99, 0.18)",
+  },
+];
+
 const EASE = [0.22, 1, 0.36, 1];
 
 // dir: 1 = moving to the next era, -1 = previous
@@ -85,14 +125,16 @@ const copyV = {
 export default function ProductShowcase() {
   const locale = useLocale();
   const t = useTranslations();
+  const isWinterTheme = useWinterTheme();
+  const activeEras = isWinterTheme ? WINTER_ERAS : ERAS;
   const reduce = useReducedMotion();
   const [[i, dir], setState] = useState([1, 0]); // dir 0 = first entrance
   const sectionRef = useRef(null);
   const inView = useInView(sectionRef, { once: true, amount: 0.35 });
-  const era = ERAS[i];
+  const era = activeEras[i];
   const baseUrl = `/${locale}/k-series/`;
 
-  const go = (n, d) => setState([(n + ERAS.length) % ERAS.length, d]);
+  const go = (n, d) => setState([(n + activeEras.length) % activeEras.length, d]);
   const next = () => go(i + 1, 1);
   const prev = () => go(i - 1, -1);
   const [paused, setPaused] = useState(false);
@@ -103,10 +145,10 @@ export default function ProductShowcase() {
     if (!inView || paused || reduce) return;
     const id = setTimeout(() => {
       if (document.hidden) return;
-      setState(([cur]) => [(cur + 1) % ERAS.length, 1]);
+      setState(([cur]) => [(cur + 1) % activeEras.length, 1]);
     }, AUTO_MS);
     return () => clearTimeout(id);
-  }, [i, inView, paused, reduce]);
+  }, [i, inView, paused, reduce, activeEras.length]);
 
   const jump = (n) => n !== i && go(n, n > i ? 1 : -1);
 
@@ -144,7 +186,7 @@ export default function ProductShowcase() {
       onPointerLeave={(e) => e.pointerType === "mouse" && setPaused(false)}
     >
       {/* all backgrounds stay mounted and cross-fade */}
-      {ERAS.map((e, n) => (
+      {activeEras.map((e, n) => (
         <div
           key={e.year}
           className={`pks__bg${n === i ? " is-on" : ""}`}
@@ -259,7 +301,7 @@ export default function ProductShowcase() {
         <motion.div className="pks__controls" dir="ltr" {...fadeUp(1.3)}>
           <button type="button" className="pks__arrow" onClick={prev} aria-label="Previous">‹</button>
           <div className="pks__dashes">
-            {ERAS.map((e, n) => (
+            {activeEras.map((e, n) => (
               <button
                 key={e.year}
                 type="button"

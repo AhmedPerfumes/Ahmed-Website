@@ -20,6 +20,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { useRouter, usePathname } from "../../i18n/routing";
 import { renderPrice } from "@/utlis/priceRenderer";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterHeaderMountains } from "@/components/new-homepage/WinterDecor";
 import Skeleton from "@mui/material/Skeleton";
 import "./Header14.css";
 
@@ -54,6 +56,7 @@ const HeaderSkeleton = () => {
     const t = useTranslations();
     const locale = useLocale();
     const isUaeTheme = useUaeTheme();
+    const isWinterTheme = useWinterTheme();
 
     const handleLangChange = (e) => {
         const newLocale = e.target.value;
@@ -73,8 +76,8 @@ const HeaderSkeleton = () => {
         window.location.href = `${newPath}${currentSearch}${currentHash}`;
     };
     return (
-        <div className={`header${isUaeTheme ? " header--uae-theme" : ""}`}>
-            <div className={isUaeTheme ? "uae-header-canvas" : undefined}>
+        <div className={`header${isUaeTheme ? " header--uae-theme" : isWinterTheme ? " header--winter-theme" : ""}`}>
+            <div className={isUaeTheme ? "uae-header-canvas" : isWinterTheme ? "winter-header-canvas" : undefined}>
                 {isUaeTheme && (
                     <img
                         src="/assets/images/header/uae-header-flag.png"
@@ -100,6 +103,17 @@ const HeaderSkeleton = () => {
                             </div>
                         </div>
                     </div>
+                ) : isWinterTheme ? (
+                    <div className="winter-top-bar">
+                        <div className="container h-100 d-flex align-items-center justify-content-center">
+                            <Skeleton
+                                variant="text"
+                                width={300}
+                                height={20}
+                                sx={{ bgcolor: "rgba(158, 200, 237, 0.22)" }}
+                            />
+                        </div>
+                    </div>
                 ) : (
                     <div className="bg-black header-marquee-bar">
                         <div className="container h-100 d-flex align-items-center justify-content-center">
@@ -123,7 +137,10 @@ const HeaderSkeleton = () => {
                             className="uae-header-skyline-bg"
                         />
                     )}
-                    <div className={isUaeTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 py-2 position-relative uae-middle-inner" : "container-fluid d-flex align-items-center px-5 py-2"}>
+                    {!isUaeTheme && isWinterTheme && (
+                        <WinterHeaderMountains />
+                    )}
+                    <div className={isUaeTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 py-2 position-relative uae-middle-inner" : isWinterTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 py-2 position-relative winter-middle-inner" : "container-fluid d-flex align-items-center px-5 py-2"}>
                         {/* Left: Currency/Language */}
                         <div className="flex-1 d-flex gap-3 align-items-center">
                             <select className="form-select form-select-sm bg-transparent border-0" name="store-currency" onChange={(e) => window.open(e.target.value, "_blank")}>
@@ -171,7 +188,7 @@ const HeaderSkeleton = () => {
             </div>
 
             {/* Bottom Bar Skeleton */}
-            <div className={`header-bottom border-top d-none d-lg-block${isUaeTheme ? " header-bottom--uae-theme" : ""}`}>
+            <div className={`header-bottom border-top d-none d-lg-block${isUaeTheme ? " header-bottom--uae-theme" : isWinterTheme ? " header-bottom--winter-theme" : ""}`}>
                 <div className="container d-flex justify-content-center py-2" style={{ gap: isUaeTheme ? "4rem" : "5.5rem" }}>
                     {[...Array(8)].map((_, i) => (
                         <Skeleton
@@ -192,7 +209,7 @@ export default function Header14() {
     const locale = useLocale();
     const t = useTranslations();
     const isUaeTheme = useUaeTheme();
-    const router = useRouter();
+    const isWinterTheme = useWinterTheme();
     const pathname = usePathname();
     const { isLoggedIn, logout, couponCount } = useUser();
     const { addProductToCart, isAddedToCartProducts, cartProducts = [] } = useContextElement();
@@ -419,9 +436,9 @@ export default function Header14() {
             {/* <HeaderSkeleton /> */}
             <header
                 id="header"
-                className={`header${isUaeTheme ? " header--uae-theme" : ""}`}
+                className={`header${isUaeTheme ? " header--uae-theme" : isWinterTheme ? " header--winter-theme" : ""}`}
             >
-                <div className={isUaeTheme ? "uae-header-canvas" : undefined}>
+                <div className={isUaeTheme ? "uae-header-canvas" : isWinterTheme ? "winter-header-canvas" : undefined}>
                     {isUaeTheme && (
                         <img
                             src="/assets/images/header/uae-header-flag.png"
@@ -477,6 +494,54 @@ export default function Header14() {
                                             ))
                                         )}
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+                    ) : isWinterTheme ? (
+                        <div
+                            className="winter-top-bar"
+                            style={{ overflow: "hidden" }}
+                        >
+                            <div
+                                className="winter-marquee-container d-flex align-items-center"
+                                dir="ltr"
+                            >
+                                <div
+                                    className="marquee-track"
+                                    style={{
+                                        animation:
+                                            locale === "ar"
+                                                ? "marquee-rtl 90s linear infinite"
+                                                : "marquee-ltr 90s linear infinite",
+                                        height: "100%",
+                                    }}
+                                >
+                                    {[...Array(20)].map((_, idx) =>
+                                        topHeader.map((elm, i) => (
+                                            <span
+                                                key={`${idx}-${i}`}
+                                                className="d-flex align-items-center"
+                                            >
+                                                <Link
+                                                    href={`/${locale}/${elm.color}`}
+                                                    className="text-decoration-none mx-5 winter-marquee-link"
+                                                    style={{
+                                                        whiteSpace: "nowrap",
+                                                    }}
+                                                >
+                                                    {t(
+                                                        elm.title
+                                                            .split(" ")
+                                                            .slice(0, 13)
+                                                            .join(" ")
+                                                    )}
+                                                </Link>
+                                                <span className="winter-top-bar__sep" aria-hidden="true">
+                                                    ❄
+                                                </span>
+                                            </span>
+                                        ))
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -805,7 +870,10 @@ export default function Header14() {
                                 className="uae-header-skyline-bg"
                             />
                         )}
-                        <div className={isUaeTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 position-relative uae-middle-inner" : "container-fluid d-flex align-items-center px-5"}>
+                        {!isUaeTheme && isWinterTheme && (
+                            <WinterHeaderMountains />
+                        )}
+                        <div className={isUaeTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 position-relative uae-middle-inner" : isWinterTheme ? "container-fluid d-flex align-items-center px-4 px-xl-5 position-relative winter-middle-inner" : "container-fluid d-flex align-items-center px-5"}>
                             <div className="flex-1 d-flex align-items-center gap-3">
                                 <div className="heeader-top__right flex-1 d-flex gap-1 align-items-center">
                                     <select
@@ -831,6 +899,9 @@ export default function Header14() {
                                     </select>
                                     {isUaeTheme && (
                                         <span className="uae-select-divider" aria-hidden="true" />
+                                    )}
+                                    {!isUaeTheme && isWinterTheme && (
+                                        <span className="winter-select-divider" aria-hidden="true" />
                                     )}
                                     <select
                                         className="form-select form-select-sm bg-transparent border-0"
@@ -1075,7 +1146,7 @@ export default function Header14() {
             </header>
 
             {/* Bottom navigation is natively sticky exactly where it usually rests. */}
-            <div className={`header-bottom-wrapper d-none d-lg-block ${isScrolled ? 'is-stuck' : ''}${isUaeTheme ? ' header-bottom-wrapper--uae-theme' : ''}`}>
+            <div className={`header-bottom-wrapper d-none d-lg-block ${isScrolled ? 'is-stuck' : ''}${isUaeTheme ? ' header-bottom-wrapper--uae-theme' : isWinterTheme ? ' header-bottom-wrapper--winter-theme' : ''}`}>
                 <div className="header-bottom">
                     <div className="container">
                         <div className="sticky-logo align-items-center">

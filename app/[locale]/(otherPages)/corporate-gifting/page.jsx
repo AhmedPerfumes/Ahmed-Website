@@ -1,3 +1,4 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import CorporateHero from "@/components/corporate/CorporateHero";
 import CorporatePartnersSlider from "@/components/corporate/CorporatePartnersSlider";
 import CorporateFestiveSlider from "@/components/corporate/CorporateFestiveSlider";
@@ -29,7 +30,7 @@ import Script from "next/script";
 //     },
 // };
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
 
@@ -74,6 +75,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "corporate-gifting", path: "/corporate-gifting" },
+  getLegacyMetadata
+);
 
 const CorporateGiftingPage = ({ params }) => {
     const { locale } = params || {};

@@ -1,3 +1,4 @@
+import { withStaticPageSeo } from "@/utlis/seoHelper";
 import React from "react";
 import Header14 from "@/components/headers/Header14";
 import Footer14 from "@/components/footers/Footer14";
@@ -11,7 +12,7 @@ import FathersDayVideoSlider from "@/components/fathersday/FathersDayVideoSlider
 import FathersDaySEOContent from "@/components/fathersday/FathersDaySEOContent";
 
 
-export async function generateMetadata({ params }) {
+async function getLegacyMetadata({ params }) {
   const { locale } = params;
   const isArabic = locale === "ar";
 
@@ -27,6 +28,11 @@ export async function generateMetadata({ params }) {
     },
   };
 }
+
+export const generateMetadata = withStaticPageSeo(
+  { pageKey: "fathersday", path: "/fathersday" },
+  getLegacyMetadata
+);
 
 const FathersDayGifting = () => {
   return (
@@ -76,4 +82,4 @@ const FathersDayGifting = () => {
   );
 }
 
-export default FathersDayGifting;
+export default FathersDayGifting;

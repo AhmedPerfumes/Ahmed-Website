@@ -5,10 +5,14 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { PiStarLight, PiDropLight, PiHeartLight } from "react-icons/pi";
 import { motion } from "framer-motion";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon, WinterFrostCornerOrnament } from "@/components/new-homepage/WinterDecor";
 
 const Section2 = () => {
     const locale = useLocale();
     const t = useTranslations();
+    const isWinterTheme = useWinterTheme();
+    const iconColor = isWinterTheme ? "#9ec8ed" : "#b9a16b";
 
     return (
         <section className="bs-section">
@@ -16,7 +20,7 @@ const Section2 = () => {
             {/* ── Background Image ── */}
             <div className="bs-bg">
                 <Image
-                    src="/assets/images/home/demo8/avif/top-banner-full.avif"
+                    src="/assets/images/home/demo8/avif/desktop-banne.avif"
                     alt="Signature Selections"
                     fill
                     sizes="100vw"
@@ -24,6 +28,14 @@ const Section2 = () => {
                     loading="lazy"
                 />
             </div>
+
+            {isWinterTheme && (
+                <WinterMountainHorizon
+                    className="winter-bs-mountains"
+                    variant="dark"
+                    withStars
+                />
+            )}
 
             {/* ── Outer Border Frame ── */}
             <div className="bs-border-frame">
@@ -130,6 +142,18 @@ const Section2 = () => {
                 </div>
 
                 {/* ── Bottom Area ── */}
+                {isWinterTheme && (
+                    <>
+                        <WinterFrostCornerOrnament
+                            className="winter-bs-corner-ornament winter-bs-corner-ornament--tl"
+                            color="#9ec8ed"
+                        />
+                        <WinterFrostCornerOrnament
+                            className="winter-bs-corner-ornament winter-bs-corner-ornament--tr"
+                            color="#9ec8ed"
+                        />
+                    </>
+                )}
                 <div className="bs-bottom">
                     {/* Features Row */}
                     <motion.div
@@ -141,7 +165,7 @@ const Section2 = () => {
                     >
                         <div className="bs-feat">
                             <div className="bs-feat__icon">
-                                <PiStarLight size={22} color="#b9a16b" />
+                                <PiStarLight size={22} color={iconColor} />
                             </div>
                             <div className="bs-feat__label">
                                 {t("Classic")}<br />{t("Scents")}
@@ -152,7 +176,7 @@ const Section2 = () => {
 
                         <div className="bs-feat">
                             <div className="bs-feat__icon">
-                                <PiDropLight size={22} color="#b9a16b" />
+                                <PiDropLight size={22} color={iconColor} />
                             </div>
                             <div className="bs-feat__label">
                                 {t("Modern")}<br />{t("Blends")}
@@ -163,7 +187,7 @@ const Section2 = () => {
 
                         <div className="bs-feat">
                             <div className="bs-feat__icon">
-                                <PiHeartLight size={22} color="#b9a16b" />
+                                <PiHeartLight size={22} color={iconColor} />
                             </div>
                             <div className="bs-feat__label">
                                 {t("Diverse")}<br />{t("Tastes")}

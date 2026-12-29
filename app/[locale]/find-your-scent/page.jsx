@@ -1,16 +1,21 @@
+import { buildStaticPageMetadata } from "@/utlis/seoHelper";
 import Header14 from "@/components/headers/Header14";
 import Footer14 from "@/components/footers/Footer14";
 import MobileFooter2 from "@/components/footers/MobileFooter2";
 import FindYourScentPage from "./FindYourScentPage";
 
-export const metadata = {
-  title: "Find Your Scent | Ahmed Al Maghribi Perfumes",
-  description:
-    "Discover your perfect fragrance through our personalised scent quiz. Answer 8 elegant questions and receive curated perfume recommendations crafted for your unique essence.",
-  icons: {
-    icon: "/assets/images/ahmed-favicon.png",
-  },
-};
+export async function generateMetadata({ params }) {
+  const resolvedParams = await params;
+  const locale = resolvedParams?.locale || "en";
+
+  return buildStaticPageMetadata({
+    pageKey: "find-your-scent",
+    locale,
+    path: "/find-your-scent",
+    defaultTitle: "Find Your Scent | Ahmed Al Maghribi Perfumes",
+    defaultDesc: "Discover your perfect fragrance through our personalised scent quiz. Answer 8 elegant questions and receive curated perfume recommendations crafted for your unique essence.",
+  });
+}
 
 export default function FindYourScentRoute() {
   return (

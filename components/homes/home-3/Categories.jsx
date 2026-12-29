@@ -95,20 +95,54 @@ export default function Categories({ params, subCategories }) {
                                         onMouseEnter={() => handleMouseEnter(i)}
                                         onMouseLeave={handleMouseLeave}
                                     >
-                                        <div className="video-container rounded-circle overflow-hidden mx-auto">
-                                            <video
-                                                loading="lazy"
-                                                className="w-100 h-100 object-fit-cover"
-                                                autoPlay
-                                                loop
-                                                muted
-                                                playsInline
+                                        <div className="video-globe-shell mx-auto">
+                                            <span className="video-globe-shadow" aria-hidden="true" />
+                                            <span className="video-globe-base" aria-hidden="true" />
+                                            <span className="video-globe-outer" aria-hidden="true" />
+                                            <div className="video-container rounded-circle overflow-hidden">
+                                                <video
+                                                    loading="lazy"
+                                                    className="w-100 h-100 object-fit-cover"
+                                                    autoPlay
+                                                    loop
+                                                    muted
+                                                    playsInline
+                                                >
+                                                    <source
+                                                        src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.video}`}
+                                                        type="video/mp4"
+                                                    />
+                                                </video>
+                                                <span className="video-globe-snow" aria-hidden="true" />
+                                                <span className="video-globe-sheen" aria-hidden="true" />
+                                            </div>
+                                            <svg
+                                                className="video-globe-glare"
+                                                viewBox="0 0 120 120"
+                                                fill="none"
+                                                aria-hidden="true"
                                             >
-                                                <source
-                                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.video}`}
-                                                    type="video/mp4"
+                                                {/* Curved top-left glass reflection arc */}
+                                                <path
+                                                    d="M21 48 C23 27, 40 14, 62 13"
+                                                    stroke="rgba(255,255,255,0.88)"
+                                                    strokeWidth="3.2"
+                                                    strokeLinecap="round"
                                                 />
-                                            </video>
+                                                <path
+                                                    d="M17 57 C17.5 53, 18.5 50, 19.5 47"
+                                                    stroke="rgba(255,255,255,0.65)"
+                                                    strokeWidth="2.4"
+                                                    strokeLinecap="round"
+                                                />
+                                                {/* Subtle right-side rim glint */}
+                                                <path
+                                                    d="M101 44 C105 56, 105 70, 99 82"
+                                                    stroke="rgba(255,255,255,0.52)"
+                                                    strokeWidth="1.6"
+                                                    strokeLinecap="round"
+                                                />
+                                            </svg>
                                         </div>
                                     </Link>
                                     <div className="text-center">

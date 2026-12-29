@@ -9,6 +9,7 @@ import UserLoggedIn from "../headers/components/UserLoggedIn";
 import User from "../headers/components/User";
 import { BsTruck } from "react-icons/bs";
 import { useUaeTheme } from "@/utils/uaeTheme";
+import { useWinterTheme } from "@/utils/winterTheme";
 
 export default function MobileFooter1() {
     const locale = useLocale();
@@ -16,6 +17,7 @@ export default function MobileFooter1() {
     const { isLoggedIn } = useUser();
     const { homeSliders } = useMenu();
     const isUaeTheme = useUaeTheme();
+    const isWinterTheme = useWinterTheme();
 
     useEffect(() => {
         setShowFooter(true);
@@ -36,7 +38,7 @@ export default function MobileFooter1() {
     return (
         <footer
             className={`footer-mobile container w-100 px-2 d-md-none ${
-                isUaeTheme ? "footer-mobile--uae-theme" : "bg-body"
+                isUaeTheme ? "footer-mobile--uae-theme" : isWinterTheme ? "footer-mobile--winter-theme" : "bg-body"
             } ${
                 showFooter ? "position-fixed footer-mobile_initialized" : ""
             }`}
@@ -94,9 +96,11 @@ export default function MobileFooter1() {
                                     borderRadius: "50%",
                                     overflow: "hidden",
                                     position: "relative",
-                                    border: isUaeTheme ? "2px solid #c59b27" : "2px solid #ffffff",
+                                    border: isUaeTheme ? "2px solid #c59b27" : isWinterTheme ? "2px solid #6b9bc7" : "2px solid #ffffff",
                                     boxShadow: isUaeTheme
                                         ? "0 4px 14px rgba(184, 137, 30, 0.30), 0 0 0 2px #fffdf8"
+                                        : isWinterTheme
+                                        ? "0 4px 14px rgba(43, 92, 138, 0.28), 0 0 0 2px #f4f9ff"
                                         : "0 3px 10px rgba(0,0,0,0.15)",
                                 }}
                             >

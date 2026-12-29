@@ -7,6 +7,8 @@ import Link from "next/link";
 import Image from "next/image";
 import Categories from "@/components/homes/home-15/Categories";
 import DakhoonSection from "@/components/new-homepage/Section1";
+import { useWinterTheme } from "@/utils/winterTheme";
+import { WinterMountainHorizon } from "@/components/new-homepage/WinterDecor";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -15,6 +17,7 @@ const TOTAL_PANELS = 5;
 const HorizontalScroll = () => {
   const locale = useLocale();
   const t = useTranslations();
+  const isWinterTheme = useWinterTheme();
   const containerRef = useRef(null);
   const videoSlideRef = useRef(null);
   const dotsRef = useRef([]);
@@ -206,6 +209,12 @@ const HorizontalScroll = () => {
             <div className="hs-categories-inner">
               <Categories section="section4" />
             </div>
+            {isWinterTheme && (
+              <WinterMountainHorizon
+                className="winter-hs-mountains"
+                variant="light"
+              />
+            )}
           </div>
 
           {/* ── Slide 2: K-Series Video ─────────────── */}
@@ -280,6 +289,12 @@ const HorizontalScroll = () => {
             <div className="hs-categories-inner">
               <Categories />
             </div>
+            {isWinterTheme && (
+              <WinterMountainHorizon
+                className="winter-hs-mountains"
+                variant="light"
+              />
+            )}
           </div>
 
           {/* ── Slide 4: Dakhoon Section ────────────── */}
@@ -289,6 +304,13 @@ const HorizontalScroll = () => {
 
           {/* ── Slide 5: Essence of Arabia ──────────── */}
           <div className="hs-panel hs-essence-panel">
+            {isWinterTheme && (
+              <WinterMountainHorizon
+                className="winter-hs-mountains"
+                variant="light"
+                artwork="skyline"
+              />
+            )}
             <div className="hs-essence-bg-text">ARABIA</div>
             <div className="hs-essence-inner">
               {/* Left — editorial text */}
