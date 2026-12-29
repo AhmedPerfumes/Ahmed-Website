@@ -92,7 +92,11 @@ export default function BogoGiftPickerModal({
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
 
   const dialogRef = useRef(null);
+  const modalBodyRef = useRef(null);
   const previousFocusRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   const titleId = `bogo-modal-title-${campaign?.id || "gift"}`;
   const descId = `bogo-modal-desc-${campaign?.id || "gift"}`;
 
@@ -100,7 +104,9 @@ export default function BogoGiftPickerModal({
     setMounted(true);
   }, []);
 
-  // Lock body scroll, capture trigger focus, trap Tab focus, and handle Escape key
+  // Lock body scroll, capture trigger focus, trap Tab focus, and handle Escape key.
+  // IMPORTANT: Depends ONLY on `isOpen` (using `onCloseRef`) so cart updates on product click
+  // never re-run initial focus or jump scroll position!
   useEffect(() => {
     if (!isOpen || typeof document === "undefined") return;
 
@@ -114,13 +120,15 @@ export default function BogoGiftPickerModal({
       const firstFocusable = dialog.querySelector(
         'input:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
       );
-      if (firstFocusable) firstFocusable.focus();
+      if (firstFocusable && typeof firstFocusable.focus === "function") {
+        firstFocusable.focus({ preventScroll: true });
+      }
     }, 30);
 
     const handleKeyDown = (e) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose?.();
+        onCloseRef.current?.();
         return;
       }
       if (e.key === "Tab" && dialogRef.current) {
@@ -149,16 +157,17 @@ export default function BogoGiftPickerModal({
       document.body.style.overflow = prevOverflow;
       if (
         previousFocusRef.current &&
-        typeof previousFocusRef.current.focus === "function"
+        typeof previousFocusRef.current.focus === "function" &&
+        document.contains(previousFocusRef.current)
       ) {
         try {
-          previousFocusRef.current.focus();
+          previousFocusRef.current.focus({ preventScroll: true });
         } catch {
           // ignore focus restore failure if element unmounted
         }
       }
     };
-  }, [isOpen, onClose]);
+  }, [isOpen]);
 
   const campaignSlug = campaign?.campaign;
   const freePool = useMemo(
@@ -461,56 +470,35 @@ export default function BogoGiftPickerModal({
           {liveAnnouncement}
         </div>
 
-        {/* Header */}
+        {/* Header (Matched to Free Sample Modal) */}
         <div className="bogo-modal-header">
           <div className="bogo-modal-title-wrap">
-            <span className="bogo-modal-eyebrow">
-              {campaign?.name
-                ? he.decode(campaign.name)
-                : isArabic
-                ? "هدية حصرية أونلاين"
-                : "Complimentary Online Exclusive"}
-            </span>
             <h2 id={titleId} className="bogo-modal-title">
+              🎁{" "}
+              {campaign?.name ? `${he.decode(campaign.name)} — ` : ""}
               {isArabic
                 ? freeQtyAllowed > 1
-                  ? `اختر ${freeQtyAllowed} عطور مجانية`
-                  : "اختر عطرك المجاني"
-                : freeQtyAllowed > 1
-                ? `Select ${freeQtyAllowed} Complimentary Fragrances`
-                : "Select Your Complimentary Fragrance"}
+                  ? "اختر هداياك المجانية"
+                  : "اختر هديتك المجانية"
+                : `Choose Your Free ${freeQtyAllowed > 1 ? "Gifts" : "Gift"}`}
             </h2>
-            {forcedOpen && (
-              <p id={descId} className="bogo-modal-subtitle">
-                {isArabic
-                  ? "يرجى اختيار هديتك المجانية قبل إتمام الطلب."
-                  : "Choose your complimentary fragrance before placing your order."}
-              </p>
-            )}
-          </div>
-
-          <div className="bogo-modal-header-right">
-            <span
-              className={`bogo-modal-slot-count ${
-                isAllPicked ? "bogo-modal-slot-count--complete" : ""
-              }`}
-            >
-              {selectedTotalQty} / {freeQtyAllowed}{" "}
-              {isArabic ? "محدد" : "selected"}
+            <span id={descId} className="bogo-modal-subtitle">
+              {isArabic
+                ? `اختر حتى ${freeQtyAllowed} · ${selectedTotalQty}/${freeQtyAllowed} محدد`
+                : `Select up to ${freeQtyAllowed} ${
+                    freeQtyAllowed > 1 ? "perfumes" : "perfume"
+                  } · ${selectedTotalQty}/${freeQtyAllowed} selected`}
             </span>
-
-            <button
-              type="button"
-              className="bogo-modal-close-btn"
-              onClick={onClose}
-              aria-label={isArabic ? "إغلاق نافذة اختيار الهدية" : "Close free gift picker"}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
           </div>
+
+          <button
+            type="button"
+            className="bogo-modal-close-btn"
+            onClick={onClose}
+            aria-label={isArabic ? "إغلاق نافذة اختيار الهدية" : "Close free gift picker"}
+          >
+            ✕
+          </button>
         </div>
 
         {/* Search & Scent Filter Toolbar */}
@@ -582,7 +570,7 @@ export default function BogoGiftPickerModal({
         )}
 
         {/* Product Grid */}
-        <div className="bogo-modal-body">
+        <div ref={modalBodyRef} className="bogo-modal-body">
           {visibleProducts.length === 0 ? (
             <div className="bogo-empty-search">
               <p className="mb-2">
@@ -619,9 +607,15 @@ export default function BogoGiftPickerModal({
                     key={product.pid}
                     className={`bogo-gift-card ${
                       isSelected ? "bogo-gift-card--selected" : ""
-                    } ${product.isOutOfStock ? "bogo-gift-card--oos" : ""}`}
+                    } ${product.isOutOfStock ? "bogo-gift-card--oos" : ""} ${
+                      isMultiLocked ? "bogo-gift-card--disabled" : ""
+                    }`}
                     onClick={() => {
-                      if (!product.isOutOfStock && !isMultiLocked && !(freeQtyAllowed > 1 && isSelected)) {
+                      if (
+                        !product.isOutOfStock &&
+                        !isMultiLocked &&
+                        !(freeQtyAllowed > 1 && isSelected)
+                      ) {
                         handleCardSelectToggle(product);
                       }
                     }}
@@ -639,37 +633,47 @@ export default function BogoGiftPickerModal({
                         }}
                       />
 
-                      {product.isOutOfStock && (
-                        <span className="bogo-gift-oos-tag">
-                          {isArabic ? "نفد المخزون" : "Out of stock"}
+                      {product.isOutOfStock ? (
+                        <span className="bogo-oos-badge">
+                          {isArabic ? "نفد المخزون" : "OUT OF STOCK"}
+                        </span>
+                      ) : (
+                        <span className="bogo-free-badge">
+                          {isArabic ? "مجاناً" : "FREE"}
                         </span>
                       )}
 
                       {isSelected && (
-                        <span className="bogo-gift-check-badge" aria-hidden="true">
-                          {freeQtyAllowed > 1 && product.selectedQty > 1
-                            ? product.selectedQty
-                            : "✓"}
-                        </span>
+                        <div className="bogo-selected-check" aria-hidden="true">
+                          <div className="bogo-selected-check-icon">
+                            {freeQtyAllowed > 1 && product.selectedQty > 1
+                              ? product.selectedQty
+                              : "✓"}
+                          </div>
+                        </div>
                       )}
                     </div>
 
                     <div className="bogo-gift-content">
-                      <h3 className="bogo-gift-name">{product.displayName}</h3>
+                      <div>
+                        <h3 className="bogo-gift-name">{product.displayName}</h3>
 
-                      <p className="bogo-gift-notes-line">
-                        {product.notes.length > 0 ? product.notes.join(" · ") : "\u00A0"}
-                      </p>
-
-                      <div className="bogo-gift-price-row">
-                        {product.original_price > 0 && (
-                          <span className="bogo-gift-price-old">
-                            {product.original_price.toFixed(2)} {currencySymbol}
-                          </span>
+                        {product.notes.length > 0 && (
+                          <p className="bogo-gift-notes-line">
+                            {product.notes.join(" · ")}
+                          </p>
                         )}
-                        <span className="bogo-gift-price-complimentary">
-                          {isArabic ? "هدية مجانية" : "Complimentary"}
-                        </span>
+
+                        <div className="bogo-gift-price-row">
+                          <span className="bogo-gift-price-free">
+                            {isArabic ? "مجاناً" : "FREE"}
+                          </span>
+                          {product.original_price > 0 && (
+                            <span className="bogo-gift-price-old">
+                              {product.original_price.toFixed(2)} {currencySymbol}
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div
@@ -697,7 +701,7 @@ export default function BogoGiftPickerModal({
                               −
                             </button>
                             <span className="bogo-qty-val">
-                              {product.selectedQty}
+                              {product.selectedQty} {isArabic ? "مجاناً" : "Free"}
                             </span>
                             <button
                               type="button"
@@ -732,19 +736,11 @@ export default function BogoGiftPickerModal({
                             {product.isOutOfStock
                               ? isArabic
                                 ? "غير متوفر"
-                                : "Unavailable"
+                                : "Out of Stock"
                               : isSelected
                               ? isArabic
-                                ? "تم الاختيار"
-                                : "Selected"
-                              : freeQtyAllowed === 1 && selectedTotalQty === 1
-                              ? isArabic
-                                ? "استبدال"
-                                : "Replace"
-                              : isMultiLocked
-                              ? isArabic
-                                ? "اكتمل العدد"
-                                : "Limit Reached"
+                                ? "إزالة"
+                                : "Remove"
                               : isArabic
                               ? "اختيار"
                               : "Select"}
@@ -759,71 +755,57 @@ export default function BogoGiftPickerModal({
           )}
         </div>
 
-        {/* Footer */}
+        {/* Footer (Matched to Free Sample Modal) */}
         <div className="bogo-modal-footer">
-          <div className="bogo-modal-footer-row">
-            <p className="bogo-modal-savings-note">
-              {selectedTotalQty > 0 ? (
-                (() => {
-                  const pickedNames = enrichedPool
-                    .filter((p) => p.selectedQty > 0)
-                    .map((p) =>
-                      p.selectedQty > 1
-                        ? `${p.displayName} ×${p.selectedQty}`
-                        : p.displayName
-                    )
-                    .join(", ");
-                  return isArabic ? (
-                    <>
-                      تم اختيار <strong>{pickedNames}</strong>
-                      {totalSavedValue > 0
-                        ? ` (${totalSavedValue.toFixed(2)} ${currencySymbol})`
-                        : ""}
-                    </>
-                  ) : (
-                    <>
-                      Selected: <strong>{pickedNames}</strong>
-                      {totalSavedValue > 0
-                        ? ` (${totalSavedValue.toFixed(2)} ${currencySymbol} value)`
-                        : ""}
-                    </>
-                  );
-                })()
-              ) : isArabic ? (
-                `اختر ${freeQtyAllowed === 1 ? "عطراً واحداً" : `${freeQtyAllowed} عطور`} لإضافته إلى حقيبتك`
-              ) : (
-                `Select ${freeQtyAllowed} ${
-                  freeQtyAllowed === 1 ? "fragrance" : "fragrances"
-                } to add to your bag`
-              )}
+          {forcedOpen && remainingSlots > 0 && (
+            <p className="bogo-footer-forced-hint">
+              {isArabic
+                ? `يمكنك اختيار ${remainingSlots} هدية مجانية أو المتابعة بدون هدية.`
+                : `You can select ${remainingSlots} more free ${
+                    remainingSlots === 1 ? "gift" : "gifts"
+                  }, or continue without free gifts.`}
             </p>
+          )}
 
-            <button
-              type="button"
-              className="bogo-modal-primary-btn"
-              disabled={selectedTotalQty === 0}
-              onClick={handleConfirm}
-            >
+          <button
+            type="button"
+            className="bogo-modal-primary-btn"
+            disabled={freeQtyAllowed > 0 && selectedTotalQty === 0}
+            onClick={handleConfirm}
+          >
+            <span>
               {forcedOpen
                 ? isArabic
                   ? "تأكيد ومتابعة الطلب"
-                  : "Confirm & Place Order"
+                  : "Confirm & Continue"
                 : isArabic
-                ? "إضافة إلى الحقيبة"
+                ? "تأكيد الاختيار"
                 : "Confirm Selection"}
-            </button>
-          </div>
+            </span>
+            {selectedTotalQty > 0 && <span>✓</span>}
+          </button>
 
-          {forcedOpen && (
-            <button
-              type="button"
-              className="bogo-modal-secondary-btn"
-              onClick={handleSkipFreeGifts}
-            >
+          <button
+            type="button"
+            className="bogo-modal-skip-btn"
+            onClick={handleSkipFreeGifts}
+          >
+            {forcedOpen
+              ? isArabic
+                ? "المتابعة بدون هدية مجانية وإتمام الطلب"
+                : "Continue without free gifts & proceed"
+              : isArabic
+              ? "المتابعة بدون هدية مجانية"
+              : "Continue without free gifts"}
+          </button>
+
+          {!forcedOpen && remainingSlots > 0 && (
+            <p className="bogo-footer-hint">
+              {remainingSlots}{" "}
               {isArabic
-                ? "المتابعة بدون هدية مجانية"
-                : "Continue without complimentary fragrance"}
-            </button>
+                ? "متبقي للاختيار"
+                : `${remainingSlots === 1 ? "gift" : "gifts"} remaining to select`}
+            </p>
           )}
         </div>
       </div>

@@ -185,13 +185,34 @@ const getOrderItemPricing = (item) => {
 const isFreeOrderItem = (item, pricing = getOrderItemPricing(item)) =>
   pricing.isGift || pricing.finalLine <= 0;
 
+const getFeeWithVat = (exVatAmount, explicitVatAmount, vatRatePct = 5) => {
+  const base = parseFloat(exVatAmount || 0);
+  if (Number.isNaN(base) || base <= 0) return 0;
+
+  const explicitVat =
+    explicitVatAmount !== undefined &&
+    explicitVatAmount !== null &&
+    explicitVatAmount !== ""
+      ? parseFloat(explicitVatAmount)
+      : null;
+
+  const gross =
+    explicitVat !== null && !Number.isNaN(explicitVat) && explicitVat > 0
+      ? base + explicitVat
+      : base * (1 + vatRatePct / 100);
+
+  return Math.abs(gross - Math.round(gross)) < 0.02
+    ? Math.round(gross)
+    : Number(gross.toFixed(2));
+};
+
 export default function OrderThankYouSection({
   orderDetails: initialOrderDetails,
   initialOrderCode,
 }) {
   const locale = useLocale();
   const isRtl = locale === "ar";
-  const { currency } = useMenu();
+  const { currency, vatTax } = useMenu();
   const { setCartProducts } = useContextElement();
   const { user } = useUser();
 
@@ -574,6 +595,27 @@ export default function OrderThankYouSection({
     orderData?.status === "failed";
 
   const currencySymbol = currency?.symbol || "AED";
+  const parsedVatPct = parseFloat(
+    orderData?.vat ?? vatTax?.percentage ?? 5
+  );
+  const feeVatPct =
+    !Number.isNaN(parsedVatPct) && parsedVatPct > 0 ? parsedVatPct : 5;
+
+  const shippingFeeInclVat = getFeeWithVat(
+    orderData?.shipping_amount,
+    orderData?.shipping_amount_vat,
+    feeVatPct
+  );
+  const serviceFeeInclVat = getFeeWithVat(
+    orderData?.service_amount,
+    orderData?.service_amount_vat,
+    feeVatPct
+  );
+  const codFeeInclVat = getFeeWithVat(
+    orderData?.cod_charge,
+    orderData?.cod_charge_vat,
+    feeVatPct
+  );
 
   return (
     <div className={styles.thankYouRoot} dir={isRtl ? "rtl" : "ltr"}>
@@ -995,30 +1037,30 @@ export default function OrderThankYouSection({
 
                   <div className={styles.ledgerRow}>
                     <span>{isRtl ? "الشحن" : "Shipping"}</span>
-                    {parseFloat(orderData.shipping_amount || 0) <= 0 ? (
+                    {shippingFeeInclVat <= 0 ? (
                       <span className={styles.freeShippingText}>
                         {isRtl ? "مجاني" : "Free"}
                       </span>
                     ) : (
                       <span className={styles.ledgerValue}>
-                        {parseFloat(orderData.shipping_amount || 0).toFixed(2)}{" "}
+                        {shippingFeeInclVat.toFixed(2)}{" "}
                         {currencySymbol}
                       </span>
                     )}
                   </div>
 
-                  {parseFloat(orderData.service_amount || 0) > 0 && (
+                  {serviceFeeInclVat > 0 && (
                     <div className={styles.ledgerRow}>
                       <span>{isRtl ? "رسوم الخدمة" : "Service fee"}</span>
                       <span className={styles.ledgerValue}>
-                        {parseFloat(orderData.service_amount || 0).toFixed(2)}{" "}
+                        {serviceFeeInclVat.toFixed(2)}{" "}
                         {currencySymbol}
                       </span>
                     </div>
                   )}
 
                   {orderData.payment_method === "cod" &&
-                    parseFloat(orderData.cod_charge || 0) > 0 && (
+                    codFeeInclVat > 0 && (
                       <div className={styles.ledgerRow}>
                         <span>
                           {isRtl
@@ -1026,7 +1068,7 @@ export default function OrderThankYouSection({
                             : "Cash on delivery fee"}
                         </span>
                         <span className={styles.ledgerValue}>
-                          {parseFloat(orderData.cod_charge || 0).toFixed(2)}{" "}
+                          {codFeeInclVat.toFixed(2)}{" "}
                           {currencySymbol}
                         </span>
                       </div>

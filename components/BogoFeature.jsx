@@ -24,6 +24,7 @@ import {
   markBogoCampaignSkipped,
 } from "@/utils/bogo";
 import BogoGiftPickerModal from "@/components/common/BogoGiftPickerModal";
+import "./FreeGiftFeature.css";
 import { useLocale } from "next-intl";
 import he from "he";
 import "swiper/css";
@@ -501,7 +502,15 @@ const swiperOptions = {
 };
 
 const BOGOFeature = forwardRef(
-  ({ onOverlappingCampaignsChange, onProceedOrder }, ref) => {
+  (
+    {
+      autoPopup = false,
+      onOverlappingCampaignsChange,
+      onBogoAutoPopupGateChange,
+      onProceedOrder,
+    },
+    ref
+  ) => {
     const { cartProducts, setCartProducts, setPromotionsContext } =
       useContextElement();
     const { currency } = useMenu();
@@ -521,9 +530,11 @@ const BOGOFeature = forwardRef(
       campaignSlug: null,
       forcedOpen: false,
     });
+    const [autoPopHandledCampaigns, setAutoPopHandledCampaigns] = useState([]);
 
     const latestCartRef = useRef(cartProducts);
     const prevOverlapKeyRef = useRef("");
+    const prevGateAllowRef = useRef(null);
     // Stash user's chosen BOGO gifts if they temporarily toggle 'Sale Discount' radio card
     const stashedGiftsByCampaignRef = useRef({});
 
@@ -798,6 +809,95 @@ const BOGOFeature = forwardRef(
         onOverlappingCampaignsChange(renderedUnlockedCampaignIds);
       }
     }, [renderedUnlockedCampaignIds, onOverlappingCampaignsChange]);
+
+    // Priority Auto-Popup Coordinator (BOGO auto-pops FIRST on Checkout; once selected/skipped/dismissed, hands off to Free Samples)
+    const campaignNeedingAutoPopup = useMemo(() => {
+      if (!autoPopup || loading || !promotions.length || !cartProducts?.length) {
+        return null;
+      }
+      if (cartProducts.some(isPreBookItem)) return null;
+
+      const nowStr = getCurrentGSTDateTime();
+      for (const promo of promotions) {
+        if (!promo?.campaign || !promo.isGiftPoolMode) continue;
+        if (autoPopHandledCampaigns.includes(promo.campaign)) continue;
+        if (isBogoCampaignSkipped(promo.campaign)) continue;
+
+        const evalResult = evaluateCampaign(
+          promo,
+          cartProducts,
+          selectedGifts[promo.campaign],
+          offerChoices[promo.campaign],
+          nowStr
+        );
+
+        if (
+          !evalResult.qualifies ||
+          evalResult.activeOffer === "sale" ||
+          evalResult.giftsAllowed <= 0
+        ) {
+          continue;
+        }
+
+        if (evalResult.selectedPoolGiftQty >= evalResult.giftsAllowed) {
+          continue;
+        }
+
+        const inStockOptions = (promo.explicitFreeProducts || []).filter(
+          (fp) => getAvailableBogoGiftStock(fp, cartProducts, promo.campaign) > 0
+        );
+
+        // Only auto-open when customer actually has > 1 in-stock choice (1 choice is auto-added)
+        if (inStockOptions.length > 1) {
+          return promo.campaign;
+        }
+      }
+      return null;
+    }, [
+      autoPopup,
+      loading,
+      promotions,
+      cartProducts,
+      autoPopHandledCampaigns,
+      selectedGifts,
+      offerChoices,
+    ]);
+
+    // Reset auto-pop tracking if user drops below threshold for a campaign so re-qualifying can pop again
+    useEffect(() => {
+      if (loading || !autoPopHandledCampaigns.length) return;
+      const unlockedSet = new Set(renderedUnlockedCampaignIds);
+      const filtered = autoPopHandledCampaigns.filter((c) => unlockedSet.has(c));
+      if (filtered.length !== autoPopHandledCampaigns.length) {
+        setAutoPopHandledCampaigns(filtered);
+      }
+    }, [renderedUnlockedCampaignIds, autoPopHandledCampaigns, loading]);
+
+    // Trigger BOGO auto-popup on Checkout mount when a campaign needs selection
+    useEffect(() => {
+      if (!campaignNeedingAutoPopup || modalState.campaignSlug) return;
+      setAutoPopHandledCampaigns((prev) =>
+        prev.includes(campaignNeedingAutoPopup)
+          ? prev
+          : [...prev, campaignNeedingAutoPopup]
+      );
+      setModalState({
+        campaignSlug: campaignNeedingAutoPopup,
+        forcedOpen: false,
+      });
+    }, [campaignNeedingAutoPopup, modalState.campaignSlug]);
+
+    // Synchronously block Free Samples auto-popup until BOGO has loaded AND either needs no auto-popup or its modal has closed
+    const allowFocAutoPopup =
+      !loading && !campaignNeedingAutoPopup && !modalState.campaignSlug;
+
+    useEffect(() => {
+      if (!onBogoAutoPopupGateChange) return;
+      if (prevGateAllowRef.current !== allowFocAutoPopup) {
+        prevGateAllowRef.current = allowFocAutoPopup;
+        onBogoAutoPopupGateChange(allowFocAutoPopup);
+      }
+    }, [allowFocAutoPopup, onBogoAutoPopupGateChange]);
 
     // ═══════════════════════════════════════════════════════════════════
     // MAIN BOGO CART SYNCHRONIZATION (Both Gift-Pool & In-Cart Deduction)
@@ -1302,7 +1402,11 @@ const BOGOFeature = forwardRef(
       : null;
 
     return (
-      <div style={{ textTransform: "none" }} dir={isArabic ? "rtl" : "ltr"}>
+      <div
+        className="bogo-ui-sans"
+        style={{ textTransform: "none" }}
+        dir={isArabic ? "rtl" : "ltr"}
+      >
         {promotions.map((promo) => {
           const {
             campaign,
@@ -1348,131 +1452,133 @@ const BOGOFeature = forwardRef(
             : `Buy ${displayBuyCount} Get ${get_quantity} Free`;
           const bogoLabel = name ? he.decode(name) : fallbackBogoTitle;
 
-          // ── Helper: Gift-Pool Picker Card Section (Mode A) ──────────────
+          // ── Helper: Gift-Pool Picker Card Section (Matched to Free Sample .foc-strip--choose) ──
           const renderGiftPoolSection = (embeddedInOfferCard = false) => {
             const allPicked = selectedPoolGiftQty >= giftsAllowed;
-            const remainingToPick = Math.max(
-              0,
-              giftsAllowed - selectedPoolGiftQty
+            const inStockPoolOptions = (promo.explicitFreeProducts || []).filter(
+              (fp) =>
+                getAvailableBogoGiftStock(fp, cartProducts, campaign) > 0 ||
+                selectedPoolGifts.some(
+                  (g) => String(g.product_id) === String(fp.product_id)
+                )
             );
+
+            if (inStockPoolOptions.length === 0 && selectedPoolGifts.length === 0) {
+              return (
+                <div className="foc-strip foc-strip--locked foc-strip--oos">
+                  <div className="foc-locked-row" style={{ marginBottom: 0 }}>
+                    <div className="foc-gift-icon">🎁</div>
+                    <div className="foc-locked-text">
+                      <strong>{bogoLabel}</strong> —{" "}
+                      {isArabic
+                        ? "هدايا هذا العرض غير متوفرة حالياً في المخزون."
+                        : "Free gifts for this promotion are currently out of stock."}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
 
             return (
               <div
+                className={embeddedInOfferCard ? "" : "foc-strip foc-strip--choose"}
                 style={
                   embeddedInOfferCard
                     ? {
-                        marginTop: "12px",
-                        paddingTop: "12px",
-                        borderTop: "1px solid #e6e2da",
+                        marginTop: "10px",
+                        paddingTop: "10px",
+                        borderTop: "1px solid #e8e2d9",
                       }
-                    : {
-                        background: "#faf9f7",
-                        border: "1px solid #dfd8ca",
-                        borderRadius: "4px",
-                        padding: "12px 14px",
-                        marginBottom: "1rem",
-                      }
+                    : undefined
                 }
               >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: "12px",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <div>
-                    <div
-                      style={{
-                        fontSize: "0.8125rem",
-                        fontWeight: 600,
-                        color: "#171412",
-                      }}
-                    >
-                      {bogoLabel}
-                    </div>
-                    <div
-                      style={{
-                        fontSize: "0.76rem",
-                        color: "#78716c",
-                        marginTop: "2px",
-                      }}
-                    >
-                      {allPicked
-                        ? isArabic
-                          ? `تم اختيار هديتك المجانية (${selectedPoolGiftQty}/${giftsAllowed})`
-                          : `Complimentary fragrance added (${selectedPoolGiftQty}/${giftsAllowed})`
-                        : isArabic
-                        ? `اختر ${remainingToPick} هدية مجانية قبل إتمام الطلب`
-                        : `Select ${remainingToPick} complimentary fragrance${
-                            remainingToPick > 1 ? "s" : ""
-                          } for your order`}
-                    </div>
-                  </div>
-
-                  {!allPicked && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setModalState({
-                          campaignSlug: campaign,
-                          forcedOpen: false,
-                        })
-                      }
-                      style={{
-                        height: "36px",
-                        padding: "0 16px",
-                        borderRadius: "2px",
-                        border: "1px solid #171412",
-                        background: "#171412",
-                        color: "#ffffff",
-                        fontSize: "11px",
-                        fontWeight: 600,
-                        letterSpacing: "0.09em",
-                        textTransform: "uppercase",
-                        cursor: "pointer",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {isArabic
-                        ? "اختر هديتك المجانية"
-                        : "Select Complimentary Gift"}
-                    </button>
-                  )}
+                <div className="foc-choose-header">
+                  <span className="foc-choose-header-icon">🎁</span>
+                  <p className="foc-choose-title">
+                    {bogoLabel} —{" "}
+                    {allPicked
+                      ? isArabic
+                        ? giftsAllowed > 1
+                          ? "تمت إضافة الهدايا المجانية!"
+                          : "تمت إضافة الهدية المجانية!"
+                        : giftsAllowed > 1
+                        ? "Free Gifts Added!"
+                        : "Free Gift Added!"
+                      : isArabic
+                      ? giftsAllowed > 1
+                        ? "لقد حصلت على هدايا مجانية!"
+                        : "لقد حصلت على هدية مجانية!"
+                      : giftsAllowed > 1
+                      ? "You've Earned Free Gifts!"
+                      : "You've Earned a Free Gift!"}
+                  </p>
+                  <span className="foc-counter">
+                    {selectedPoolGiftQty}/{giftsAllowed}
+                  </span>
                 </div>
+
+                <button
+                  type="button"
+                  className="foc-choose-btn"
+                  onClick={() =>
+                    setModalState({
+                      campaignSlug: campaign,
+                      forcedOpen: false,
+                    })
+                  }
+                  aria-label={
+                    isArabic ? "اختر هديتك المجانية" : "Choose your free gift"
+                  }
+                >
+                  <div className="foc-choose-btn-shimmer" />
+                  <span className="foc-choose-btn-left">
+                    <span>
+                      {isArabic
+                        ? giftsAllowed > 1
+                          ? "اختر هداياك المجانية"
+                          : "اختر هديتك المجانية"
+                        : `Choose Your Free ${
+                            giftsAllowed > 1 ? "Gifts" : "Gift"
+                          }`}
+                    </span>
+                    {selectedPoolGiftQty > 0 && (
+                      <span className="foc-selected-badge">
+                        ✓ {selectedPoolGiftQty}{" "}
+                        {isArabic ? "محدد" : "Selected"}
+                      </span>
+                    )}
+                  </span>
+                  <span className="foc-choose-btn-arrow">›</span>
+                </button>
 
                 {/* Smart In-Bag Conversion Shortcut if shopper already put an Online Exclusive in cart */}
                 {inBagConvertibleCandidate && (
                   <div
+                    className="foc-selected-gift-row"
                     style={{
-                      marginTop: "10px",
-                      padding: "8px 12px",
-                      borderRadius: "2px",
-                      background: "#ffffff",
-                      border: "1px solid #e6e2da",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: "10px",
-                      flexWrap: "wrap",
+                      marginTop: "8px",
+                      borderStyle: "dashed",
+                      borderColor: "#c8b990",
+                      background: "#fffdf8",
                     }}
                   >
-                    <span style={{ fontSize: "0.77rem", color: "#4a453f" }}>
-                      {isArabic
-                        ? `"${he.decode(
-                            inBagConvertibleCandidate.poolProduct
-                              .product_name_ar ||
+                    <div className="foc-selected-gift-left">
+                      <span className="foc-selected-gift-icon">✨</span>
+                      <span className="foc-selected-gift-name">
+                        {isArabic
+                          ? `اجعل "${he.decode(
                               inBagConvertibleCandidate.poolProduct
-                                .product_name ||
-                              ""
-                          )}" في حقيبتك مؤهل ليكون هديتك المجانية`
-                        : `"${he.decode(
-                            inBagConvertibleCandidate.poolProduct
-                              .product_name || ""
-                          )}" in your bag qualifies as complimentary`}
-                    </span>
+                                .product_name_ar ||
+                                inBagConvertibleCandidate.poolProduct
+                                  .product_name ||
+                                ""
+                            )}" في حقيبتك مجانياً`
+                          : `Make "${he.decode(
+                              inBagConvertibleCandidate.poolProduct
+                                .product_name || ""
+                            )}" in your bag FREE`}
+                      </span>
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
@@ -1482,157 +1588,60 @@ const BOGOFeature = forwardRef(
                         )
                       }
                       style={{
-                        padding: "4px 10px",
-                        borderRadius: "2px",
-                        border: "1px solid #171412",
-                        background: "transparent",
-                        color: "#171412",
-                        fontSize: "10.5px",
-                        fontWeight: 600,
-                        letterSpacing: "0.08em",
-                        textTransform: "uppercase",
+                        background: "#edf6ed",
+                        border: "1px solid #b8d9b8",
+                        color: "#1b5e20",
+                        fontSize: "11px",
+                        fontWeight: 700,
                         cursor: "pointer",
+                        padding: "4px 9px",
+                        borderRadius: "6px",
+                        textTransform: "uppercase",
+                        letterSpacing: "0.4px",
+                        flexShrink: 0,
                       }}
                     >
-                      {isArabic ? "تطبيق كهدية" : "Apply as Free"}
+                      {isArabic ? "تطبيق" : "Apply"}
                     </button>
                   </div>
                 )}
 
-                {/* Selected Gift Rows */}
+                {/* Selected Gift Rows (Matched to .foc-selected-gifts-list) */}
                 {selectedPoolGifts.length > 0 && (
-                  <div
-                    style={{
-                      marginTop: "10px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "6px",
-                    }}
-                  >
+                  <div className="foc-selected-gifts-list">
                     {selectedPoolGifts.map((giftItem) => {
                       const title = he.decode(
                         (isArabic && giftItem.product_name_ar
                           ? giftItem.product_name_ar
                           : giftItem.product_name) || ""
                       );
-                      const origVal =
-                        Number(giftItem.original_price ?? 0) *
-                        (Number(giftItem.quantity) || 1);
 
                       return (
                         <div
                           key={`co-bogo-${campaign}-${giftItem.product_id}`}
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "10px",
-                            background: "#ffffff",
-                            border: "1px solid #e6e2da",
-                            borderRadius: "2px",
-                            padding: "6px 10px",
-                          }}
+                          className="foc-selected-gift-row"
                         >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={buildGiftThumbUrl(giftItem.image)}
-                            alt={title}
-                            style={{
-                              width: "36px",
-                              height: "40px",
-                              objectFit: "contain",
-                              background: "#ffffff",
-                              flexShrink: 0,
-                            }}
-                            onError={(e) => {
-                              e.currentTarget.onerror = null;
-                              e.currentTarget.src =
-                                "/assets/images/ahmed-favicon.png";
-                            }}
-                          />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div
-                              style={{
-                                fontSize: "0.8125rem",
-                                fontWeight: 500,
-                                color: "#171412",
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                              }}
-                            >
+                          <div className="foc-selected-gift-left">
+                            <span className="foc-selected-gift-icon">🎁</span>
+                            <span className="foc-selected-gift-name">
                               {title}
                               {Number(giftItem.quantity) > 1
                                 ? ` ×${giftItem.quantity}`
                                 : ""}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: "0.75rem",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "6px",
-                              }}
-                            >
-                              <span
-                                style={{ color: "#8a6422", fontWeight: 500 }}
-                              >
-                                {isArabic ? "هدية مجانية" : "Complimentary"}
-                              </span>
-                              {origVal > 0 && (
-                                <span
-                                  style={{
-                                    color: "#9ca3af",
-                                    textDecoration: "line-through",
-                                  }}
-                                >
-                                  {origVal.toFixed(2)} {currencySymbol}
-                                </span>
-                              )}
-                            </div>
+                            </span>
                           </div>
                           <button
                             type="button"
-                            onClick={() =>
-                              setModalState({
-                                campaignSlug: campaign,
-                                forcedOpen: false,
-                              })
-                            }
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              color: "#171412",
-                              fontSize: "11.5px",
-                              textDecoration: "underline",
-                              textUnderlineOffset: "3px",
-                              padding: "2px 4px",
-                              cursor: "pointer",
-                            }}
-                          >
-                            {isArabic ? "تغيير" : "Change"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
+                            className="foc-remove-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
                               handleRemovePoolGift(
                                 campaign,
                                 giftItem.product_id
-                              )
-                            }
-                            aria-label={
-                              isArabic ? `إزالة ${title}` : `Remove ${title}`
-                            }
-                            style={{
-                              border: "none",
-                              background: "transparent",
-                              color: "#78716c",
-                              fontSize: "16px",
-                              lineHeight: 1,
-                              padding: "4px 6px",
-                              cursor: "pointer",
+                              );
                             }}
                           >
-                            ×
+                            {isArabic ? "إزالة" : "Remove"}
                           </button>
                         </div>
                       );
@@ -1816,10 +1825,10 @@ const BOGOFeature = forwardRef(
                 key={campaign}
                 style={{
                   background: "#faf9f7",
-                  border: "1px solid #e8e2d9",
-                  borderRadius: "8px",
-                  padding: "12px 14px",
-                  marginBottom: "1rem",
+                  border: "1px solid #ddd5c0",
+                  borderRadius: "12px",
+                  padding: "14px 16px",
+                  margin: "10px 0",
                   textTransform: "none",
                 }}
               >

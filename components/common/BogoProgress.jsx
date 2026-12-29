@@ -35,6 +35,7 @@ export default function BogoProgress({
   className = "",
   hiddenUnlockedCampaigns = [],
   hideGiftPickerCta = false,
+  variant = "default",
 }) {
   const t = useTranslations();
   const locale = useLocale();
@@ -229,7 +230,7 @@ export default function BogoProgress({
 
   return (
     <div
-      className={`bogo-progress ${className}`}
+      className={`bogo-progress bogo-ui-sans ${className}`}
       dir={isArabic ? "rtl" : "ltr"}
       style={{ textTransform: "none" }}
     >
@@ -246,41 +247,68 @@ export default function BogoProgress({
 
         // ── 1. LOCKED PROGRESS STATE ────────────────────────────────────
         if (!p.unlocked) {
+          if (variant === "foc") {
+            return (
+              <div key={p.campaign} className="foc-strip foc-strip--locked">
+                <div className="foc-locked-row">
+                  <div className="foc-gift-icon">🎁</div>
+                  <div className="foc-locked-text">
+                    <strong>{titleText}</strong> —{" "}
+                    {p.isGiftPoolMode
+                      ? t("Add {count} more to unlock your free gift", {
+                          count: p.needed,
+                        })
+                      : t("Add {count} more to get your free item", {
+                          count: p.needed,
+                        })}
+                  </div>
+                </div>
+                <div className="foc-progress-track">
+                  <div
+                    className="foc-progress-bar"
+                    style={{ width: `${p.percent}%` }}
+                  />
+                </div>
+              </div>
+            );
+          }
+
           return (
             <div
               key={p.campaign}
               className="mb-2"
               style={{
-                border: "1px solid #e6e2da",
+                border: "1px solid #ded9cf",
                 background: "#faf9f7",
-                borderRadius: "2px",
-                padding: "10px 12px",
+                borderRadius: "3px",
+                padding: "11px 13px",
               }}
             >
               <div
                 style={{
                   display: "flex",
-                  alignItems: "baseline",
+                  alignItems: "center",
                   justifyContent: "space-between",
                   gap: "8px",
-                  marginBottom: "3px",
+                  marginBottom: "4px",
                 }}
               >
                 <span
                   style={{
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    letterSpacing: "0.08em",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    letterSpacing: "0.05em",
                     textTransform: "uppercase",
-                    color: "#171412",
+                    color: "#141210",
                   }}
                 >
                   {titleText}
                 </span>
                 <span
                   style={{
-                    fontSize: "11px",
-                    color: "#78716c",
+                    fontSize: "12px",
+                    fontWeight: 700,
+                    color: "#141210",
                     fontVariantNumeric: "tabular-nums",
                   }}
                 >
@@ -290,10 +318,11 @@ export default function BogoProgress({
 
               <p
                 style={{
-                  fontSize: "12px",
-                  color: "#4a453f",
-                  margin: "0 0 8px",
-                  lineHeight: 1.4,
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  color: "#292524",
+                  margin: "0 0 9px",
+                  lineHeight: 1.45,
                   textAlign: isArabic ? "right" : "left",
                 }}
               >
@@ -313,8 +342,9 @@ export default function BogoProgress({
                 aria-valuemin={0}
                 aria-valuemax={100}
                 style={{
-                  height: "2px",
-                  backgroundColor: "#e6e2da",
+                  height: "3.5px",
+                  borderRadius: "2px",
+                  backgroundColor: "#e2ddd3",
                   overflow: "hidden",
                 }}
               >
@@ -397,9 +427,9 @@ export default function BogoProgress({
               >
                 <span
                   style={{
-                    fontSize: "12px",
-                    fontWeight: 500,
-                    color: "#171412",
+                    fontSize: "13px",
+                    fontWeight: 700,
+                    color: "#141210",
                   }}
                 >
                   {isArabic
@@ -409,8 +439,9 @@ export default function BogoProgress({
                 {p.freeQty > 1 && (
                   <span
                     style={{
-                      fontSize: "11px",
-                      color: "#78716c",
+                      fontSize: "12px",
+                      fontWeight: 700,
+                      color: "#141210",
                       fontVariantNumeric: "tabular-nums",
                     }}
                   >
@@ -477,9 +508,9 @@ export default function BogoProgress({
                       >
                         <div
                           style={{
-                            fontSize: "12px",
-                            fontWeight: 500,
-                            color: "#171412",
+                            fontSize: "13px",
+                            fontWeight: 700,
+                            color: "#141210",
                             whiteSpace: "nowrap",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -492,19 +523,19 @@ export default function BogoProgress({
                         </div>
                         <div
                           style={{
-                            fontSize: "11px",
+                            fontSize: "12px",
                             display: "flex",
                             alignItems: "center",
                             gap: "6px",
                           }}
                         >
-                          <span style={{ color: "#8a6422", fontWeight: 500 }}>
+                          <span style={{ color: "#855f1e", fontWeight: 700 }}>
                             {isArabic ? "هدية مجانية" : "Complimentary"}
                           </span>
                           {origVal > 0 && (
                             <span
                               style={{
-                                color: "#9ca3af",
+                                color: "#6b7280",
                                 textDecoration: "line-through",
                               }}
                             >
@@ -581,14 +612,14 @@ export default function BogoProgress({
                 onClick={() => setActivePickerCampaignSlug(p.campaign)}
                 style={{
                   width: "100%",
-                  height: "36px",
+                  height: "38px",
                   borderRadius: "2px",
-                  border: "1px solid #171412",
-                  background: "#171412",
+                  border: "1px solid #141210",
+                  background: "#141210",
                   color: "#ffffff",
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  letterSpacing: "0.09em",
+                  fontSize: "11.5px",
+                  fontWeight: 700,
+                  letterSpacing: "0.06em",
                   textTransform: "uppercase",
                   cursor: "pointer",
                   display: "inline-flex",
