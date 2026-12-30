@@ -388,7 +388,24 @@ const ProductAccordion = ({ product }) => {
     const deliveryInfoData = [
         {
             head: t("delivery.shipping"),
-            text: t("delivery.shippingText", { price: shippingServiceCharges[3]?.price }),
+            text:
+                Number(shippingServiceCharges?.[3]?.price) === 400 ? (
+                    locale === "ar" ? (
+                        <>
+                            توصيل مجاني للطلبات التي تزيد عن{" "}
+                            <del style={{ opacity: 0.65 }}>400</del>{" "}
+                            <strong className="fw-semibold">200</strong> درهم في الإمارات.
+                        </>
+                    ) : (
+                        <>
+                            Free delivery on orders over{" "}
+                            <del style={{ opacity: 0.65 }}>AED 400</del>{" "}
+                            <strong className="fw-semibold">AED 200</strong> in the UAE.
+                        </>
+                    )
+                ) : (
+                    t("delivery.shippingText", { price: shippingServiceCharges[3]?.price })
+                ),
             icon: "/assets/svg/package.svg",
         },
         {

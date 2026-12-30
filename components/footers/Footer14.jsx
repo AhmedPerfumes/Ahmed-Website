@@ -94,7 +94,14 @@ export default function Footer14() {
                   {t("Swift Complimentary Shipping")}
                 </h3>
                 <p className="service-promotion__content text-secondary mb-0 text-white">
-                  {t("Free delivery on orders over AED 400")}
+                  {t.rich("Free delivery on orders over AED 400", {
+                    old: (chunks) => (
+                      <del style={{ opacity: 0.65 }}>{chunks}</del>
+                    ),
+                    new: (chunks) => (
+                      <strong className="fw-semibold">{chunks}</strong>
+                    ),
+                  })}
                 </p>
               </div>
             </div>

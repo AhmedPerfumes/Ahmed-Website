@@ -62,7 +62,9 @@ export default function Footer14() {
                   Swift Complimentary Shipping
                 </h3>
                 <p className="service-promotion__content text-secondary mb-0 text-white">
-                  Free delivery on orders over AED 400
+                  Free delivery on orders over{" "}
+                  <del style={{ opacity: 0.65 }}>AED 400</del>{" "}
+                  <strong className="fw-semibold">AED 200</strong>.
                 </p>
               </div>
             </div>
