@@ -21,6 +21,10 @@
   text-align: start;
 }
 
+.ndt[dir="rtl"] .ndt__title {
+  font-family: inherit;
+}
+
 .ndt__sub {
   margin: 8px 0 0;
   color: var(--ndt-ink);

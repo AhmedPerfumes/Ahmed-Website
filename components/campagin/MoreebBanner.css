@@ -1,0 +1,490 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MOREEB DUNE SALE — GMC SIERRA AT4X OUTER-PERIMETER BANNER ANIMATION
+   Starts at Top edge (Top-Left -> Top-Right) & drives OUTSIDE the banner line
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.moreeb-banner-shell {
+  position: relative;
+  width: 100%;
+  --car-w: clamp(74px, 6.8vw, 112px);
+  --car-h: calc(var(--car-w) * 273 / 720);
+  --car-offset: calc(var(--car-h) * 0.44);
+}
+
+@media (max-width: 991.98px) {
+  .moreeb-banner-shell {
+    --car-w: clamp(44px, 10.5vw, 64px);
+  }
+}
+
+.moreeb-banner-frame {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.moreeb-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  z-index: 5;
+}
+
+/* Subtle Moreeb festival warm amber rim inside banner border */
+.moreeb-horizon-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      ellipse 36% 36% at 90% 10%,
+      rgba(255, 191, 92, 0.16) 0%,
+      rgba(240, 146, 52, 0.06) 48%,
+      transparent 78%
+    ),
+    radial-gradient(
+      ellipse 34% 34% at 10% 90%,
+      rgba(218, 165, 86, 0.12) 0%,
+      transparent 75%
+    );
+  mix-blend-mode: screen;
+}
+
+/* Delicate golden desert track line along the outer banner edge */
+.moreeb-perimeter-track {
+  position: absolute;
+  inset: -1px;
+  border-radius: 17px;
+  border: 1.5px solid rgba(245, 189, 102, 0.36);
+  box-shadow: 0 0 14px rgba(245, 189, 102, 0.14);
+  pointer-events: none;
+}
+
+/* GMC Sierra AT4X driving clockwise OUTSIDE all 4 banner edges, starting from TOP */
+.moreeb-car-mover {
+  position: absolute;
+  left: 4%;
+  top: calc(-1 * var(--car-offset));
+  width: var(--car-w);
+  aspect-ratio: 720 / 273;
+  transform-origin: center center;
+  transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  animation: moreeb-outer-perimeter-drive 16s linear infinite;
+  will-change: transform, left, top;
+}
+
+.moreeb-car-mover--mobile {
+  animation-duration: 12s;
+}
+
+@keyframes moreeb-outer-perimeter-drive {
+  /* Top edge (OUTSIDE banner top line): Top-Left -> Top-Right */
+  0% {
+    left: 4%;
+    top: calc(-1 * var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  31% {
+    left: 96%;
+    top: calc(-1 * var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+  /* Top-Right corner turn onto Right outer line */
+  35% {
+    left: calc(100% + var(--car-offset));
+    top: 7%;
+    transform: translate3d(-50%, -50%, 0) rotate(90deg);
+  }
+  /* Right edge (OUTSIDE banner right line): Top-Right -> Bottom-Right */
+  47% {
+    left: calc(100% + var(--car-offset));
+    top: 93%;
+    transform: translate3d(-50%, -50%, 0) rotate(90deg);
+  }
+  /* Bottom-Right corner turn onto Bottom outer line */
+  51% {
+    left: 96%;
+    top: calc(100% + var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(180deg);
+  }
+  /* Bottom edge (OUTSIDE banner bottom line): Bottom-Right -> Bottom-Left */
+  82% {
+    left: 4%;
+    top: calc(100% + var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(180deg);
+  }
+  /* Bottom-Left corner turn onto Left outer line */
+  86% {
+    left: calc(-1 * var(--car-offset));
+    top: 93%;
+    transform: translate3d(-50%, -50%, 0) rotate(270deg);
+  }
+  /* Left edge (OUTSIDE banner left line): Bottom-Left -> Top-Left */
+  96% {
+    left: calc(-1 * var(--car-offset));
+    top: 7%;
+    transform: translate3d(-50%, -50%, 0) rotate(270deg);
+  }
+  /* Top-Left corner turn back to top start */
+  100% {
+    left: 4%;
+    top: calc(-1 * var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(360deg);
+  }
+}
+
+/* Tactile suspension micro-bounce */
+.moreeb-car-rig {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  animation: moreeb-dune-suspension 1.1s ease-in-out infinite;
+  transform-origin: 50% 80%;
+}
+
+@keyframes moreeb-dune-suspension {
+  0%,
+  100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-1.5px) rotate(-0.8deg);
+  }
+  70% {
+    transform: translateY(0.5px) rotate(0.6deg);
+  }
+}
+
+.moreeb-car-img {
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter:
+    drop-shadow(0 5px 10px rgba(5, 11, 20, 0.55))
+    drop-shadow(0 0 8px rgba(255, 186, 84, 0.24));
+}
+
+/* Warm amber GMC C-clamp headlight beam ahead of right-facing front grille */
+.moreeb-headlight-beam {
+  position: absolute;
+  left: 89%;
+  top: 30%;
+  width: 120%;
+  height: 70%;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse 90% 50% at 0% 50%,
+    rgba(255, 212, 128, 0.52) 0%,
+    rgba(255, 184, 77, 0.24) 40%,
+    rgba(255, 165, 58, 0.06) 70%,
+    transparent 92%
+  );
+  clip-path: polygon(0% 36%, 100% 6%, 100% 94%, 0% 64%);
+  filter: blur(5px);
+  pointer-events: none;
+}
+
+/* Chase-rack amber LED pod beam glow */
+.moreeb-roof-glow {
+  position: absolute;
+  left: 28%;
+  top: -12%;
+  width: 85%;
+  height: 46%;
+  z-index: 1;
+  background: radial-gradient(
+    ellipse 85% 45% at 0% 55%,
+    rgba(255, 224, 150, 0.38) 0%,
+    rgba(255, 186, 82, 0.12) 52%,
+    transparent 85%
+  );
+  clip-path: polygon(0% 45%, 100% 10%, 100% 85%, 0% 60%);
+  filter: blur(4px);
+  pointer-events: none;
+}
+
+/* Desert cruise tyre dust & sand spray trailing behind rear & front tyres */
+.moreeb-dust-trail {
+  position: absolute;
+  right: 68%;
+  bottom: -6%;
+  width: 135%;
+  height: 78%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.moreeb-dust-front {
+  position: absolute;
+  right: 12%;
+  bottom: -4%;
+  width: 48%;
+  height: 46%;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.moreeb-dust-puff {
+  position: absolute;
+  right: 0;
+  bottom: 4%;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 48% 48%,
+    rgba(196, 138, 66, 0.72) 0%,
+    rgba(176, 114, 44, 0.42) 48%,
+    rgba(218, 168, 96, 0.16) 72%,
+    transparent 88%
+  );
+  filter: blur(4px);
+}
+
+.moreeb-dust-puff--1 {
+  width: 34%;
+  height: 62%;
+  animation: moreeb-dust-drift 0.62s ease-out infinite;
+}
+
+.moreeb-dust-puff--2 {
+  width: 44%;
+  height: 74%;
+  right: 10%;
+  bottom: 8%;
+  animation: moreeb-dust-drift 0.82s ease-out 0.16s infinite;
+}
+
+.moreeb-dust-puff--3 {
+  width: 38%;
+  height: 66%;
+  right: 20%;
+  bottom: 2%;
+  animation: moreeb-dust-drift 0.74s ease-out 0.34s infinite;
+}
+
+.moreeb-dust-puff--4 {
+  width: 48%;
+  height: 80%;
+  right: 28%;
+  bottom: 10%;
+  animation: moreeb-dust-drift-far 0.98s ease-out 0.24s infinite;
+}
+
+.moreeb-dust-puff--5 {
+  width: 30%;
+  height: 54%;
+  right: 6%;
+  bottom: 12%;
+  animation: moreeb-dust-drift-far 0.88s ease-out 0.52s infinite;
+}
+
+.moreeb-dust-front .moreeb-dust-puff--front {
+  width: 65%;
+  height: 78%;
+  right: 4%;
+  bottom: 2%;
+  opacity: 0.55;
+  animation: moreeb-dust-drift 0.7s ease-out 0.1s infinite;
+}
+
+.moreeb-sand-speck {
+  position: absolute;
+  right: 6%;
+  bottom: 14%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #b87832;
+  box-shadow: 0 0 3px rgba(212, 152, 74, 0.75);
+}
+
+.moreeb-sand-speck--1 {
+  animation: moreeb-sand-kick-a 0.55s cubic-bezier(0.2, 0.7, 0.4, 1) infinite;
+}
+
+.moreeb-sand-speck--2 {
+  width: 2.5px;
+  height: 2.5px;
+  animation: moreeb-sand-kick-b 0.65s cubic-bezier(0.2, 0.7, 0.4, 1) 0.14s infinite;
+}
+
+.moreeb-sand-speck--3 {
+  width: 3.5px;
+  height: 3.5px;
+  background: #d0944a;
+  animation: moreeb-sand-kick-a 0.72s cubic-bezier(0.2, 0.7, 0.4, 1) 0.28s infinite;
+}
+
+.moreeb-sand-speck--4 {
+  width: 2px;
+  height: 2px;
+  animation: moreeb-sand-kick-b 0.6s cubic-bezier(0.2, 0.7, 0.4, 1) 0.4s infinite;
+}
+
+.moreeb-sand-speck--5 {
+  width: 3px;
+  height: 3px;
+  background: #c6863d;
+  animation: moreeb-sand-kick-c 0.78s cubic-bezier(0.2, 0.7, 0.4, 1) 0.2s infinite;
+}
+
+.moreeb-sand-speck--6 {
+  width: 2.5px;
+  height: 2.5px;
+  animation: moreeb-sand-kick-c 0.68s cubic-bezier(0.2, 0.7, 0.4, 1) 0.48s infinite;
+}
+
+@keyframes moreeb-dust-drift {
+  0% {
+    opacity: 0.88;
+    transform: translate(0, 0) scale(0.65);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-38px, -10px) scale(1.7);
+  }
+}
+
+@keyframes moreeb-dust-drift-far {
+  0% {
+    opacity: 0.78;
+    transform: translate(0, 0) scale(0.75);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-56px, -15px) scale(2.05);
+  }
+}
+
+@keyframes moreeb-sand-kick-a {
+  0% {
+    opacity: 0.95;
+    transform: translate(0, 0) scale(1);
+  }
+  45% {
+    opacity: 0.85;
+    transform: translate(-22px, -13px) scale(0.95);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-44px, -4px) scale(0.45);
+  }
+}
+
+@keyframes moreeb-sand-kick-b {
+  0% {
+    opacity: 0.95;
+    transform: translate(0, 0) scale(1);
+  }
+  45% {
+    opacity: 0.8;
+    transform: translate(-28px, -18px) scale(0.9);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-54px, -7px) scale(0.4);
+  }
+}
+
+@keyframes moreeb-sand-kick-c {
+  0% {
+    opacity: 0.9;
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    opacity: 0.75;
+    transform: translate(-18px, -8px) scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-36px, -2px) scale(0.4);
+  }
+}
+
+/* Moreeb Festival Edition badge inside top-right corner of the banner */
+.moreeb-edition-badge {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(7, 18, 32, 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(235, 186, 108, 0.48);
+  box-shadow: 0 6px 18px rgba(4, 10, 18, 0.42);
+  color: #f8e7c4;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.moreeb-edition-badge--ar {
+  letter-spacing: 0;
+  font-size: 12px;
+}
+
+.moreeb-edition-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f5b95b;
+  box-shadow: 0 0 8px rgba(245, 185, 91, 0.9);
+  flex-shrink: 0;
+}
+
+@media (max-width: 767px) {
+  .moreeb-horizon-glow {
+    border-radius: 14px;
+  }
+
+  .moreeb-perimeter-track {
+    inset: -1px;
+    border-radius: 15px;
+  }
+
+  .moreeb-edition-badge {
+    top: 10px;
+    right: 10px;
+    padding: 4px 10px;
+    gap: 6px;
+    font-size: 9px;
+  }
+
+  .moreeb-edition-badge--ar {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moreeb-car-mover {
+    animation: none !important;
+    left: 20%;
+    top: calc(-1 * var(--car-offset));
+    transform: translate3d(-50%, -50%, 0) rotate(0deg);
+  }
+
+  .moreeb-car-rig,
+  .moreeb-dust-puff,
+  .moreeb-sand-speck {
+    animation: none !important;
+  }
+}

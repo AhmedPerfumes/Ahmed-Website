@@ -8,13 +8,18 @@ import React from "react";
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
   const locale = resolvedParams?.locale || "en";
+  const isArabic = locale === "ar";
 
   return buildStaticPageMetadata({
     pageKey: "national-day-terms",
     locale,
     path: "/national-day-terms",
-    defaultTitle: "UAE National Day Offers – Terms & Conditions | Ahmed Al Maghribi Perfumes",
-    defaultDesc: "Terms & Conditions for the 55th UAE National Day offers at Ahmed Al Maghribi Perfumes: Buy 3 Get 1 Free, Ending in 5 sale and up to 30% off selected products.",
+    defaultTitle: isArabic
+      ? "الخصومات والعروض – الشروط والأحكام | عطور أحمد المغربي"
+      : "Discounts & Offers – Terms & Conditions | Ahmed Al Maghribi Perfumes",
+    defaultDesc: isArabic
+      ? "الشروط والأحكام لعروض وخصومات عطور أحمد المغربي: تخفيضات تل مرعب بخصم 25% ثابت على منتجات مختارة وعرض اشترِ 2 واحصل على 1 مجاناً مع اختيار الهدية المجانية من سلة التسوق."
+      : "Terms & Conditions for Ahmed Al Maghribi Perfumes Discounts & Offers: Moreeb Sale flat 25% off on selected products and Buy 2, Get 1 Free with complimentary gift selection from the Cart.",
   });
 }
 
