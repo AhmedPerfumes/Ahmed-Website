@@ -7,9 +7,7 @@ import "./MoreebBanner.css";
  * Drives a lifted GMC Sierra AT4X pickup smoothly along the banner edges
  * and corners with warm amber headlights and trailing desert sand.
  */
-export default function MoreebBannerOverlay({ locale = "en", isMobile = false }) {
-  const isArabic = locale === "ar";
-
+export default function MoreebBannerOverlay({ isMobile = false }) {
   return (
     <div className="moreeb-stage" dir="ltr" aria-hidden="true">
       <div className="moreeb-horizon-glow" />
@@ -48,29 +46,6 @@ export default function MoreebBannerOverlay({ locale = "en", isMobile = false })
             decoding="async"
           />
         </div>
-      </div>
-
-      <div
-        className={`moreeb-edition-badge${isArabic ? " moreeb-edition-badge--ar" : ""}`}
-        dir={isArabic ? "rtl" : "ltr"}
-      >
-        <span className="moreeb-edition-badge__dot" />
-        <svg
-          width="14"
-          height="10"
-          viewBox="0 0 24 16"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M1 14L8.5 4.5L13.5 10.5L17 6.5L23 14H1Z"
-            stroke="#f5b95b"
-            strokeWidth="1.6"
-            strokeLinejoin="round"
-            fill="rgba(245, 185, 91, 0.18)"
-          />
-        </svg>
-        <span>{isArabic ? "تخفيضات تل مرعب" : "Moreeb Dune Sale"}</span>
       </div>
     </div>
   );

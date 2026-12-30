@@ -102,7 +102,7 @@ function CityWalk() {
                                         />
                                     </div>
                                 </Link>
-                                <MoreebBannerOverlay locale={locale} isMobile={false} />
+                                <MoreebBannerOverlay isMobile={false} />
                             </div>
                         </div>
                     </div>
@@ -133,7 +133,7 @@ function CityWalk() {
                                         />
                                     </div>
                                 </Link>
-                                <MoreebBannerOverlay locale={locale} isMobile={true} />
+                                <MoreebBannerOverlay isMobile={true} />
                             </div>
                         </div>
                     </div>

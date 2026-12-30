@@ -413,44 +413,6 @@
   }
 }
 
-/* Moreeb Festival Edition badge inside top-right corner of the banner */
-.moreeb-edition-badge {
-  position: absolute;
-  top: 14px;
-  right: 16px;
-  z-index: 4;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(7, 18, 32, 0.72);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(235, 186, 108, 0.48);
-  box-shadow: 0 6px 18px rgba(4, 10, 18, 0.42);
-  color: #f8e7c4;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-.moreeb-edition-badge--ar {
-  letter-spacing: 0;
-  font-size: 12px;
-}
-
-.moreeb-edition-badge__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f5b95b;
-  box-shadow: 0 0 8px rgba(245, 185, 91, 0.9);
-  flex-shrink: 0;
-}
-
 @media (max-width: 767px) {
   .moreeb-horizon-glow {
     border-radius: 14px;
@@ -459,18 +421,6 @@
   .moreeb-perimeter-track {
     inset: -1px;
     border-radius: 15px;
-  }
-
-  .moreeb-edition-badge {
-    top: 10px;
-    right: 10px;
-    padding: 4px 10px;
-    gap: 6px;
-    font-size: 9px;
-  }
-
-  .moreeb-edition-badge--ar {
-    font-size: 10px;
   }
 }
 
