@@ -21,8 +21,6 @@ import { useUser } from "@/context/UserContext";
  *     already in the cart receive `bogo_free_qty`.
  */
 
-const BADGE_SPAM_BUY_POOL_THRESHOLD = 30;
-
 let cachedScopeKey = null;
 let cachedCampaigns = null;
 let inflightScopeKey = null;
@@ -89,11 +87,8 @@ export const normalizeBogoCampaign = (raw) => {
     ? "customer_select"
     : raw.selection_rule || "least_expensive";
 
-  // Prevent badge clutter across the entire catalog when 30+ products / all categories are selected
-  const showBuyCardBadge =
-    raw.show_badge_on_buy_cards !== undefined
-      ? Boolean(raw.show_badge_on_buy_cards)
-      : buyProductIdSet.size <= BADGE_SPAM_BUY_POOL_THRESHOLD;
+  // Show the BOGO discount name badge on all qualifying buy product cards
+  const showBuyCardBadge = true;
 
   return {
     ...raw,
@@ -250,21 +245,23 @@ export const isProductInBogoFreePool = (campaign, productId) => {
 };
 
 /**
- * First active campaign that should show a badge on this product card:
- *  - On targeted campaigns (<= 30 buy items), returns `{ campaign, role: 'buy' }`.
- *  - On wide multi-category campaigns (> 30 buy items), suppresses noisy buy badges
- *    and instead highlights eligible Free Gift items (`{ campaign, role: 'free_gift' }`).
+ * First active campaign that should show a badge on this product card.
+ * Prioritizes Buy-pool matches so qualifying Buy X Get Y products always show
+ * the campaign/discount name badge, and falls back to Free Gift Eligible
+ * for gift-only items.
  */
 export const getBadgeInfoForProduct = (campaigns, productId) => {
   if (!productId || !campaigns?.length) return null;
   const pid = String(productId);
 
   for (const c of campaigns) {
+    if (c.buyProductIdSet?.has(pid)) {
+      return { campaign: c, role: "buy" };
+    }
+  }
+  for (const c of campaigns) {
     if (c.isGiftPoolMode && c.freeProductIdSet?.has(pid)) {
       return { campaign: c, role: "free_gift" };
-    }
-    if (c.showBuyCardBadge && c.buyProductIdSet?.has(pid)) {
-      return { campaign: c, role: "buy" };
     }
   }
   return null;
@@ -272,24 +269,19 @@ export const getBadgeInfoForProduct = (campaigns, productId) => {
 
 /**
  * Backward-compatible lookup used by PDP / sliders.
- * Respects `showBuyCardBadge` unless `includeWideBuyPool` is explicitly true (e.g. for PDP promo pill).
  */
 export const getCampaignForProduct = (
   campaigns,
   productId,
-  { includeWideBuyPool = false } = {}
+  _options = {}
 ) => {
   if (!productId || !campaigns?.length) return null;
   const pid = String(productId);
 
   return (
-    campaigns.find((c) => {
-      if (c.isGiftPoolMode && c.freeProductIdSet?.has(pid)) return true;
-      if ((includeWideBuyPool || c.showBuyCardBadge) && c.buyProductIdSet?.has(pid)) {
-        return true;
-      }
-      return false;
-    }) || null
+    campaigns.find((c) => c.buyProductIdSet?.has(pid)) ||
+    campaigns.find((c) => c.isGiftPoolMode && c.freeProductIdSet?.has(pid)) ||
+    null
   );
 };
 

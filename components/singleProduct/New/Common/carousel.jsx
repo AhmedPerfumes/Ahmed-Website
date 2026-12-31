@@ -46,8 +46,11 @@ const Carousel = ({ images, activeIndex, setActiveIndex, product }) => {
     const bogoCampaign = getCampaignForProduct(bogoCampaigns, product?.product_id, {
         includeWideBuyPool: true,
     });
+    const isBuyPoolItem = Boolean(
+        bogoCampaign && bogoCampaign.buyProductIdSet?.has(String(product?.product_id ?? ""))
+    );
     const isFreeGiftPoolItem = Boolean(
-        bogoCampaign && isProductInBogoFreePool(bogoCampaign, product?.product_id)
+        bogoCampaign && !isBuyPoolItem && isProductInBogoFreePool(bogoCampaign, product?.product_id)
     );
     const showBogoBadge = Boolean(bogoCampaign) && Number(product?.product_qty) > 0;
 

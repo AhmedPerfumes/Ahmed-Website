@@ -151,7 +151,14 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
 
   const bogoCampaigns = useBogoCampaigns();
   const bogoProductIds = useMemo(
-    () => new Set(bogoCampaigns.flatMap((c) => c.buy_products.map((p) => String(p.product_id)))),
+    () =>
+      new Set(
+        bogoCampaigns.flatMap((c) =>
+          c.buyProductIdSet?.size
+            ? Array.from(c.buyProductIdSet)
+            : (c.buy_products || []).map((p) => String(p.product_id))
+        )
+      ),
     [bogoCampaigns]
   );
 
@@ -192,6 +199,9 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
     const [low, high] = priceRange;
 
     const filtered = rawProducts.filter((p) => {
+      // Hide out-of-stock products on the sale page
+      if (onlyDiscounted && !(Number(p.product_qty) > 0)) return false;
+
       // Selected offer card narrows the grid to that offer's products
       if (selectedOfferIds && !selectedOfferIds.has(String(p.product_id))) return false;
 
@@ -285,9 +295,9 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
               <path d="M2 5h16M4 10h12M7 15h6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             </svg>
             <span className="d-none d-xs-inline">{t("Filter")}</span>
-            {(selectedLabels.length > 0 || selectedTags.length > 0 || selectedSubcategories.length > 0 || stockAvailability !== 'all' || priceRange[0] !== 0 || priceRange[1] !== maxPrice) && (
+            {(selectedLabels.length > 0 || selectedTags.length > 0 || selectedSubcategories.length > 0 || (!onlyDiscounted && stockAvailability !== 'all') || priceRange[0] !== 0 || priceRange[1] !== maxPrice) && (
               <span className="ms-1 rounded-circle bg-primary text-white d-flex align-items-center justify-content-center" style={{ width: '16px', height: '16px', fontSize: '10px' }}>
-                {selectedLabels.length + selectedTags.length + selectedSubcategories.length + (stockAvailability !== 'all' ? 1 : 0) + (priceRange[0] !== 0 || priceRange[1] !== maxPrice ? 1 : 0)}
+                {selectedLabels.length + selectedTags.length + selectedSubcategories.length + (!onlyDiscounted && stockAvailability !== 'all' ? 1 : 0) + (priceRange[0] !== 0 || priceRange[1] !== maxPrice ? 1 : 0)}
               </span>
             )}
           </button>
@@ -333,7 +343,7 @@ function DiscountGrid({ title, onlyDiscounted = false }) {
                 showCategories={true}
                 showSubcategories={true}
                 showSize={true}
-                showAvailability={true}
+                showAvailability={!onlyDiscounted}
                 showLabel={false}
                 showOffers={false}
                 showViewSelector={true}

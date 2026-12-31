@@ -5,23 +5,14 @@ import { isDiscountCurrentlyActive } from "@/components/common/ProductCard";
 /**
  * Sale page tabs: "Buy X Get Y", "Percentage Off" (discount_type === "percent"),
  * and "Flat Discount" (discount_type === "amount").
- *
- * For store-wide multi-category BOGO campaigns (> 30 buy items), highlights the
- * eligible Free Gift reward items (e.g. Online Exclusives) rather than flooding
- * the Sale filter tab with the entire catalog.
+ * Each tab holds the ids of the in-stock products that belong to it; a tab with no products is omitted.
  */
 export const buildOffers = ({ products = [], bogoCampaigns = [] }) => {
-  const known = new Set(products.map((p) => String(p.product_id)));
+  const inStockProducts = products.filter((p) => Number(p.product_qty) > 0);
+  const known = new Set(inStockProducts.map((p) => String(p.product_id)));
 
   const bogoIds = new Set();
   bogoCampaigns.forEach((c) => {
-    if (c.isGiftPoolMode && !c.showBuyCardBadge && c.freeProductIdSet?.size) {
-      c.freeProductIdSet.forEach((id) => {
-        if (known.has(String(id))) bogoIds.add(String(id));
-      });
-      return;
-    }
-
     if (c.buyProductIdSet?.size) {
       c.buyProductIdSet.forEach((id) => {
         if (known.has(String(id))) bogoIds.add(String(id));
@@ -39,7 +30,7 @@ export const buildOffers = ({ products = [], bogoCampaigns = [] }) => {
   const amountDiscountIds = new Set();
   const otherDiscountIds = new Set();
 
-  products.forEach((p) => {
+  inStockProducts.forEach((p) => {
     if (!p.discount || !isDiscountCurrentlyActive(p.discount)) return;
     const id = String(p.product_id);
     const type = String(p.discount.discount_type || "").trim().toLowerCase();
