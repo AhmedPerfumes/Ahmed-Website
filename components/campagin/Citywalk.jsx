@@ -45,9 +45,17 @@ function CityWalk() {
         ? homeMobileSliders.find((s) => isSaleLink(s.link))
         : null;
 
-    const bannerImage = saleDesktop?.image || saleMobile?.image;
+    const desktopItem = saleDesktop || saleMobile;
+    const mobileItem = saleMobile || saleDesktop;
+    const desktopBannerImage = locale === "ar"
+        ? (desktopItem?.image_ar || desktopItem?.image)
+        : desktopItem?.image;
+    const mobileBannerImage = locale === "ar"
+        ? (mobileItem?.mobile_image_ar || mobileItem?.image_ar || mobileItem?.mobile_image || mobileItem?.image)
+        : (mobileItem?.mobile_image || mobileItem?.image);
     const bannerLink = (saleMobile || saleDesktop)?.link || "sale";
-    const bannerAlt = (saleMobile || saleDesktop)?.title || "Moreeb Sale Banner";
+    const activeSale = saleMobile || saleDesktop;
+    const bannerAlt = (locale === "ar" ? (activeSale?.title_ar || activeSale?.title) : activeSale?.title) || "Moreeb Sale Banner";
 
     return (
         <div className="citywalk-campaign">
@@ -73,7 +81,7 @@ function CityWalk() {
                 </div>
             )}
 
-            {!isLoading && bannerImage && (
+            {!isLoading && (desktopBannerImage || mobileBannerImage) && (
                 <div className="campaign-hero" style={{ overflowX: "clip" }}>
                     {/* Desktop Banner (centered, GMC drives outside perimeter starting at top) */}
                     <div className="container-fluid pt-5 pb-4 d-none d-lg-block px-5">
@@ -93,7 +101,7 @@ function CityWalk() {
                                     >
                                         <Image
                                             loading="eager"
-                                            src={`${process.env.NEXT_PUBLIC_API_URL}storage/${bannerImage}`}
+                                            src={`${process.env.NEXT_PUBLIC_API_URL}storage/${desktopBannerImage || mobileBannerImage}`}
                                             alt={bannerAlt}
                                             fill
                                             sizes="(min-width: 1680px) 1640px, 95vw"
@@ -125,7 +133,7 @@ function CityWalk() {
                                     >
                                         <Image
                                             loading="lazy"
-                                            src={`${process.env.NEXT_PUBLIC_API_URL}storage/${bannerImage}`}
+                                            src={`${process.env.NEXT_PUBLIC_API_URL}storage/${mobileBannerImage || desktopBannerImage}`}
                                             alt={bannerAlt}
                                             fill
                                             sizes="(max-width: 980px) 94vw, 980px"

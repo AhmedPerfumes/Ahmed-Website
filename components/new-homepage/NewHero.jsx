@@ -175,6 +175,16 @@ const NewHero = () => {
             ? homeMobileSliders
             : homeSliders;
 
+    const getSlideImg = (elm, mobile) => {
+        if (!elm) return "";
+        if (mobile) {
+            return locale === "ar"
+                ? (elm.mobile_image_ar || elm.image_ar || elm.mobile_image || elm.image || "")
+                : (elm.mobile_image || elm.image || "");
+        }
+        return locale === "ar" ? (elm.image_ar || elm.image || "") : (elm.image || "");
+    };
+
     const total = slidersToDisplay?.length || 0;
 
     const handleSlideChange = (swiper) => {
@@ -264,42 +274,26 @@ const NewHero = () => {
                                 quality={65}
                                 sizes="100vw"
                                 loading={i === 0 ? "eager" : "lazy"}
-                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.image}`}
-                                alt={elm.title || "Hero Image Desktop"}
+                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${getSlideImg(elm, false)}`}
+                                alt={(locale === "ar" ? (elm.title_ar || elm.title) : elm.title) || "Hero Image Desktop"}
                                 fill
                                 className="gsap-bg"
                             />
                         </Link>
                         {/* Mobile Image */}
-                        {elm.mobile_image ? (
-                            <Link href={`/${locale}/${elm.link || "#"}`} className="d-block d-md-none position-absolute top-0 start-0 w-100 h-100" style={{ zIndex: 0 }}>
-                                <Image
-                                    priority={i === 0}
-                                    fetchPriority={i === 0 ? "high" : "auto"}
-                                    quality={60}
-                                    sizes="100vw"
-                                    loading={i === 0 ? "eager" : "lazy"}
-                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.mobile_image}`}
-                                    alt={elm.title || "Hero Image Mobile"}
-                                    fill
-                                    className="gsap-bg"
-                                />
-                            </Link>
-                        ) : (
-                            <Link href={`/${locale}/${elm.link || "#"}`} className="d-block d-md-none position-absolute top-0 start-0 w-100 h-100" style={{ zIndex: 0 }}>
-                                <Image
-                                    priority={i === 0}
-                                    fetchPriority={i === 0 ? "high" : "auto"}
-                                    quality={60}
-                                    sizes="100vw"
-                                    loading={i === 0 ? "eager" : "lazy"}
-                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.image}`}
-                                    alt={elm.title || "Hero Image Mobile"}
-                                    fill
-                                    className="gsap-bg"
-                                />
-                            </Link>
-                        )}
+                        <Link href={`/${locale}/${elm.link || "#"}`} className="d-block d-md-none position-absolute top-0 start-0 w-100 h-100" style={{ zIndex: 0 }}>
+                            <Image
+                                priority={i === 0}
+                                fetchPriority={i === 0 ? "high" : "auto"}
+                                quality={60}
+                                sizes="100vw"
+                                loading={i === 0 ? "eager" : "lazy"}
+                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${getSlideImg(elm, true)}`}
+                                alt={(locale === "ar" ? (elm.title_ar || elm.title) : elm.title) || "Hero Image Mobile"}
+                                fill
+                                className="gsap-bg"
+                            />
+                        </Link>
                         {/* Mobile Overlay for text readability */}
                         <div 
                             className="position-absolute top-0 start-0 w-100 h-100 d-block d-md-none gsap-overlay" 
@@ -459,8 +453,8 @@ const NewHero = () => {
                     >
                         <div className="thumb-img-wrap">
                             <Image
-                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${isMobile && elm.mobile_image ? elm.mobile_image : elm.image}`}
-                                alt={elm.title || `Slide ${i + 1}`}
+                                src={`${process.env.NEXT_PUBLIC_API_URL}storage/${getSlideImg(elm, isMobile)}`}
+                                alt={(locale === "ar" ? (elm.title_ar || elm.title) : elm.title) || `Slide ${i + 1}`}
                                 fill
                                 sizes="52px"
                                 style={{

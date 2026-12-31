@@ -105,8 +105,8 @@ export default function MobileFooter1() {
                                 }}
                             >
                                 <Image
-                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${saleBanner.mobile_image || saleBanner.image}`}
-                                    alt={saleBanner.title || "Sale"}
+                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${locale === "ar" ? (saleBanner.mobile_image_ar || saleBanner.image_ar || saleBanner.mobile_image || saleBanner.image) : (saleBanner.mobile_image || saleBanner.image)}`}
+                                    alt={(locale === "ar" ? (saleBanner.title_ar || saleBanner.title) : saleBanner.title) || "Sale"}
                                     fill
                                     style={{
                                         objectFit: "cover",

@@ -57,8 +57,8 @@ export default function Hero() {
                                 /> */}
 
                                 <Image
-                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.mobile_image || elm.image}`}
-                                    alt={elm.title || "slide image"}
+                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${locale === "ar" ? (elm.mobile_image_ar || elm.image_ar || elm.mobile_image || elm.image) : (elm.mobile_image || elm.image)}`}
+                                    alt={(locale === 'ar' ? (elm.title_ar || elm.title) : elm.title) || "slide image"}
                                     fill                              // cover entire container
                                     style={{ objectFit: "cover" }}
                                     sizes="(max-width: 576px) 100vw,   /* phones: full width */

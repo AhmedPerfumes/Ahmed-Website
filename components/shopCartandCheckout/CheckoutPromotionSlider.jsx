@@ -124,7 +124,11 @@ export default function CheckoutPromotionSlider({
     touchEndX.current = 0;
   };
 
-  const chosenImg = isMobile && currentItem.mobile_image ? currentItem.mobile_image : currentItem.image;
+  const chosenImg = isMobile
+    ? (isArabic
+        ? (currentItem.mobile_image_ar || currentItem.image_ar || currentItem.mobile_image || currentItem.image)
+        : (currentItem.mobile_image || currentItem.image))
+    : (isArabic ? (currentItem.image_ar || currentItem.image) : currentItem.image);
   const fullImg = getFullImageUrl(chosenImg);
   const accentColor = currentItem.color && currentItem.color !== 'transparent' ? currentItem.color : '#D4AF37';
 

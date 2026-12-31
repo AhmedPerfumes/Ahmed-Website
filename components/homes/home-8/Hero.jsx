@@ -49,7 +49,7 @@ export default function Hero() {
                             <Link href={`${locale}/${elm.link}`}>
                                 <Image
                                     loading="lazy"
-                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${elm.image}`}
+                                    src={`${process.env.NEXT_PUBLIC_API_URL}storage/${locale === "ar" ? (elm.image_ar || elm.image) : elm.image}`}
                                     width="1903"
                                     height="945"
                                     alt="image"
