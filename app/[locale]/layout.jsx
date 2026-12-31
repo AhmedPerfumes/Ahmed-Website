@@ -124,12 +124,76 @@ export default async function LocaleLayout({ children, params: { locale } }) {
     // console.error("Failed to fetch menu data on server:", err);
   }
 
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, "");
+  const isArabic = locale === "ar";
+  const localeBaseUrl = `${normalizedBaseUrl}/${locale}`;
+  const organizationId = `${localeBaseUrl}#organization`;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": organizationId,
+        name: isArabic ? "عطور أحمد المغربي" : "Ahmed Al Maghribi Perfumes",
+        url: localeBaseUrl,
+        logo: `${normalizedBaseUrl}/assets/images/logo/Desktop.svg`,
+        email: "info@ahmedalmaghribi.com",
+        telephone: "+971-6-742-0602",
+        address: {
+          "@type": "PostalAddress",
+          streetAddress: "Jurf Industrial Zone 3",
+          addressLocality: "Ajman",
+          addressCountry: "AE",
+        },
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: "info@ahmedalmaghribi.com",
+          telephone: [
+            "+971-6-742-0602",
+            "+971-6-742-2496",
+            "+971-6-744-6076",
+          ],
+          areaServed: "AE",
+          availableLanguage: ["en", "ar"],
+          url: `${localeBaseUrl}/contact`,
+        },
+        sameAs: [
+          "https://www.facebook.com/ahmedalmaghribiperfumesllc/",
+          "https://www.instagram.com/ahmedalmaghribiperfumes/",
+          "https://www.youtube.com/channel/UCzUsyi2q3zCR4YTeAA1okkg",
+          "https://www.tiktok.com/@ahmedalmaghribiperfumes",
+          "https://ae.linkedin.com/company/ahmed-al-maghribi-perfumes",
+        ],
+      },
+      {
+        "@type": "WebSite",
+        "@id": `${localeBaseUrl}#website`,
+        name: isArabic
+          ? "عطور أحمد المغربي الإمارات"
+          : "Ahmed Al Maghribi Perfumes UAE",
+        url: localeBaseUrl,
+        inLanguage: isArabic ? "ar-AE" : "en-AE",
+        publisher: {
+          "@id": organizationId,
+        },
+      },
+    ],
+  };
+
   return (
     <div
       lang={locale}
       dir={locale === "ar" ? "rtl" : "ltr"}
       className={selectedFont.className}
     >
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
 
       <Script id="gtm-script" strategy="lazyOnload">
         {`
