@@ -64,16 +64,16 @@ export const categories8 = [
     link: "/shop/gift-sets/gift-sets/the-dukhoon-collection",
     btn: "/shop/gift-sets/gift-sets/the-dukhoon-collection"
   },
-  {
-    id: 3,
-    imgSrc: "/assets/images/home/demo15/category-3.jpg",
-    altText: "Ihdaa Khaas Gift Set",
-    subText: "Essence of Luxury",
-    videoSrc: "/assets/videos/giftsets/ihdakhas.mp4",
-    imgSrc2: "/assets/videos/giftsets/thumbnails/ihda-khas.jpg",
-    link: "/shop/gift-sets/gift-sets/ihdaa-khaas",
-    btn: "/shop/gift-sets/gift-sets/ihdaa-khaas"
-  },
+  // {
+  //   id: 3,
+  //   imgSrc: "/assets/images/home/demo15/category-3.jpg",
+  //   altText: "Ihdaa Khaas Gift Set",
+  //   subText: "Essence of Luxury",
+  //   videoSrc: "/assets/videos/giftsets/ihdakhas.mp4",
+  //   imgSrc2: "/assets/videos/giftsets/thumbnails/ihda-khas.jpg",
+  //   link: "/shop/gift-sets/gift-sets/ihdaa-khaas",
+  //   btn: "/shop/gift-sets/gift-sets/ihdaa-khaas"
+  // },
   {
     id: 4,
     imgSrc: "/assets/images/home/demo15/category-4.jpg",

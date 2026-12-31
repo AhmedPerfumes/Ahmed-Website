@@ -34,6 +34,38 @@
   margin-bottom: 1rem;
 }
 
+.deliveryDelayNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  margin-bottom: 1rem;
+  border-radius: var(--co-radius);
+  background: var(--co-amber-bg);
+  border: 1px solid var(--co-amber-border);
+  border-inline-start: 4px solid var(--co-gold);
+  color: var(--co-amber);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+@media (min-width: 992px) {
+  .deliveryDelayNotice {
+    margin-bottom: 1.5rem;
+  }
+}
+
+.deliveryDelayIcon {
+  flex-shrink: 0;
+  margin-top: 0.2rem;
+  color: var(--co-gold-dark);
+}
+
+.deliveryDelayText {
+  margin: 0;
+  font-weight: 700;
+}
+
 /* 1. Mobile-First Stack -> Desktop 70 / 30 Split */
 
 .layoutGrid {
